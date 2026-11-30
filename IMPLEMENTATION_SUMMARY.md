@@ -33,6 +33,7 @@ remains outside its scope.
 - [Task 4.8 — Evaluation of base RCA results](#task-48--evaluation-of-base-rca-results--2026-11-18)
 - [Task 4.9 — Cited SLM training examples](#task-49--cited-slm-training-examples--2026-11-25)
 - [Task 4.10 — QLoRA adapter for the local SLM](#task-410--qlora-adapter-for-the-local-slm--2026-11-27)
+- [Task 4.11 — Final RCA comparison and error analysis](#task-411--final-rca-comparison-and-error-analysis--2026-11-30)
 - [Adding a New Phase](#adding-a-new-phase)
 
 ## Phase 1 — Corpus Manifest Validation

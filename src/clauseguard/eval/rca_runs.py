@@ -14,6 +14,7 @@ from typing import Any
 
 RUN_RECORD_VERSION = "rca-run-v1"
 FACTUAL_CLAIM_TYPES = ("observation", "mechanism", "diagnostic_inference")
+GENERATOR_NOT_CALLED = "not_called"
 
 
 class RunRecordError(ValueError):
@@ -46,6 +47,7 @@ class RunView:
     structural_checks: tuple[dict[str, Any], ...] = ()
     numeric_checks: tuple[dict[str, Any], ...] = ()
     parsed_output: dict[str, Any] | None = None
+    result_sha256: str | None = None
 
     @property
     def complete(self) -> bool:
@@ -83,7 +85,10 @@ def view_from_record(record: dict[str, Any]) -> RunView:
         response = record["response"]
         parsed = record["parsed_output"] or {}
         result = response.get("result") or {}
-        prediction = (record["projected_packet"].get("detector_prediction") or {})
+        # Pre-prompt outcomes (failed retrieval or projection, empty snapshot, no incident evidence) have no
+        # projected packet and no parsed output; their abstention lives in response.result only.
+        packet = record["projected_packet"] or {}
+        prediction = packet.get("detector_prediction") or response.get("detector_prediction") or {}
         return RunView(
             run_id=record["run_id"],
             case_id=record["case_id"],
@@ -91,11 +96,11 @@ def view_from_record(record: dict[str, Any]) -> RunView:
             execution_stage=response.get("execution_stage"),
             execution_reason=response.get("execution_reason"),
             result_status=result.get("status"),
-            abstention_reason=parsed.get("abstention_reason"),
+            abstention_reason=parsed.get("abstention_reason") or result.get("abstention_reason"),
             claims=tuple(parsed.get("claims", [])),
             causes=tuple(parsed.get("final_fault_categories", [])),
-            packet=record["projected_packet"],
-            generator_kind=record["generator_kind"],
+            packet=packet,
+            generator_kind=record["generator_kind"] or GENERATOR_NOT_CALLED,
             requested_model=record.get("requested_model"),
             served_model=record.get("served_model"),
             prompt_version=record["prompt_version"],
@@ -108,6 +113,7 @@ def view_from_record(record: dict[str, Any]) -> RunView:
             structural_checks=tuple(response.get("structural_checks") or []),
             numeric_checks=tuple(response.get("numeric_checks") or []),
             parsed_output=record["parsed_output"],
+            result_sha256=record.get("result_sha256") or None,
         )
     except (KeyError, AttributeError, TypeError) as exc:
         raise RunRecordError(f"malformed run record: {exc!r}") from exc
@@ -123,16 +129,7 @@ def load_run_records(directories: Sequence[Path | str]) -> list[RunView]:
     """
     chosen: dict[str, RunView] = {}
     for directory in directories:
-        root = Path(directory)
-        folder = root / "runs" if (root / "runs").is_dir() else root
-        files = sorted(folder.glob("*.json"))
-        if not files:
-            raise RunRecordError(f"no run records in {folder}")
-        for file in files:
-            try:
-                view = view_from_record(json.loads(file.read_text()))
-            except json.JSONDecodeError as exc:
-                raise RunRecordError(f"{file}: {exc}") from exc
+        for _, view in read_run_files(directory):
             current = chosen.get(view.case_id)
             if current is None:
                 chosen[view.case_id] = view
@@ -141,6 +138,22 @@ def load_run_records(directories: Sequence[Path | str]) -> list[RunView]:
             else:
                 chosen[view.case_id] = _supersede(view, current)
     return [chosen[key] for key in sorted(chosen)]
+
+
+def read_run_files(directory: Path | str) -> list[tuple[Path, RunView]]:
+    """Every run record file of one directory (its `runs/` folder when present) with its view."""
+    root = Path(directory)
+    folder = root / "runs" if (root / "runs").is_dir() else root
+    files = sorted(folder.glob("*.json"))
+    if not files:
+        raise RunRecordError(f"no run records in {folder}")
+    out = []
+    for file in files:
+        try:
+            out.append((file, view_from_record(json.loads(file.read_text()))))
+        except json.JSONDecodeError as exc:
+            raise RunRecordError(f"{file}: {exc}") from exc
+    return out
 
 
 def _generation_failed(view: RunView) -> bool:

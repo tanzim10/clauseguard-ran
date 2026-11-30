@@ -22,17 +22,18 @@ import json
 import statistics
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from clauseguard.eval.metrics import clause_of
 from clauseguard.eval.rca_judge import DECISIONS, ClaimJudgment, JudgePolicy
-from clauseguard.eval.rca_runs import FACTUAL_CLAIM_TYPES, RunView
+from clauseguard.eval.rca_runs import FACTUAL_CLAIM_TYPES, GENERATOR_NOT_CALLED, RunView
+from clauseguard.rca.prompts import ABSTENTION_REASONS
 
-EVAL_POLICY_VERSION = "rca-eval-v1"
+EVAL_POLICY_VERSION = "rca-eval-v2"
 FAITHFUL_DECISION = "fully_supported"
 SEMANTIC_TAG_DECISIONS = ("partially_supported", "unsupported", "contradicted")
 
@@ -59,8 +60,21 @@ RULES = {
     "judge decision.",
     "scored_results": "Scored identification needs an approved reference (non-empty expected_causes) and a case that is "
     "not exploratory. Exploratory cases are reported in their own section.",
-    "abstention": "False abstention is measured on approved answerable references. Correct abstention is measured only on "
-    "references declared unanswerable in a separate abstention file.",
+    "abstention": "An abstention is accepted when the reference is declared unanswerable (abstention file) or carries "
+    "abstention_acceptable, and, when the reference lists allowed_abstention_reasons, its abstention_reason is in that "
+    "list. False abstention counts abstentions that are not accepted over every run on an approved golden (non-fixture) "
+    "reference. Correct abstention counts accepted abstentions over the runs on unanswerable references plus every "
+    "abstention (whatever its reason) on abstention-acceptable references that also have acceptable sets; an "
+    "abstention there with a disallowed reason is both a false abstention and a miss in correct abstention.",
+    "abstention_acceptable": "An overlay entry may set abstention_acceptable. An accepted abstention on such a case is an "
+    "exact match that adds no true positive, false positive or false negative. An abstention with a reason outside "
+    "allowed_abstention_reasons stays a false abstention.",
+    "abstention_only": "An overlay entry with no acceptable set and abstention_acceptable is an approved abstention-only "
+    "reference: only an accepted abstention is exact; an answered set is wrong and each of its categories is a false "
+    "positive; there is no set to miss, so it adds no false negative.",
+    "reference_provenance": "Each reference records how it was approved: golden (non-empty expected_causes) or overlay "
+    "(approved only through the overlay, with its approved_by, approved_on and rationale). An overlay-approved case "
+    "without approved_by is reported as a blocker.",
 }
 
 
@@ -112,6 +126,57 @@ class CaseReference:
     modality: str | None = None
     source: str | None = None
     fixture: bool = False
+    abstention_acceptable: bool = False
+    allowed_abstention_reasons: tuple[str, ...] = ()
+    approval_source: str | None = None
+    approved_by: str | None = None
+    approved_on: str | None = None
+    rationale: str | None = None
+
+    def accepts_abstention(self, view: RunView) -> bool:
+        """An abstention is accepted on an unanswerable or abstention-acceptable case with an allowed reason."""
+        if not view.abstained or not (self.answerable is False or self.abstention_acceptable):
+            return False
+        return not self.allowed_abstention_reasons or view.abstention_reason in self.allowed_abstention_reasons
+
+    def provenance(self) -> dict[str, Any]:
+        return {"approval_source": self.approval_source, "approved_by": self.approved_by,
+                "approved_on": self.approved_on, "rationale": self.rationale,
+                "abstention_acceptable": self.abstention_acceptable,
+                "allowed_abstention_reasons": list(self.allowed_abstention_reasons)}
+
+
+class OverlayEntry(BaseModel):
+    """One case of the reference overlay; unknown keys are refused so a typo cannot change scoring."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    acceptable_sets: list[list[str]] = Field(default_factory=list)
+    corpus_gap_clauses: list[tuple[str, str]] = Field(default_factory=list)
+    abstention_acceptable: bool = False
+    allowed_abstention_reasons: list[str] = Field(default_factory=list)
+    approved_by: str | None = None
+    approved_on: str | None = None
+    rationale: str | None = None
+
+    @model_validator(mode="after")
+    def check_abstention_reasons(self) -> OverlayEntry:
+        reasons = self.allowed_abstention_reasons
+        if reasons and not self.abstention_acceptable:
+            raise ValueError("allowed_abstention_reasons needs abstention_acceptable: true")
+        unknown = [r for r in reasons if r not in ABSTENTION_REASONS]
+        if unknown:
+            raise ValueError(f"{unknown} is not an abstention reason; use {list(ABSTENTION_REASONS)}")
+        if len(set(reasons)) != len(reasons):
+            raise ValueError(f"allowed_abstention_reasons has duplicate reasons: {reasons}")
+        return self
+
+
+class AbstentionFixture(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    answerable: bool = False
+    allowed_abstention_reasons: list[str] = Field(default_factory=list)
 
 
 def load_references(
@@ -124,10 +189,11 @@ def load_references(
 ) -> dict[str, CaseReference]:
     """Load golden RCA references, an optional alternative-set overlay and abstention fixtures.
 
-    A golden case is approved only when its `expected_causes` is non-empty. The overlay maps
-    `case_id` to `{"acceptable_sets": [[...], ...], "corpus_gap_clauses": [[spec, clause], ...]}`
-    and may add alternatives to an approved case. The abstention file maps `case_id` to
-    `{"answerable": false}` and is kept apart from the golden RCA cases.
+    A golden case is approved when its `expected_causes` is non-empty or the overlay approves it.
+    The overlay maps `case_id` to an `OverlayEntry`: alternative `acceptable_sets`, `corpus_gap_clauses`,
+    `abstention_acceptable`, `allowed_abstention_reasons` and its `approved_by`/`approved_on`/`rationale`.
+    An entry with no set but `abstention_acceptable` is an approved abstention-only reference. The
+    abstention file maps `case_id` to `{"answerable": false}` and is kept apart from the golden RCA cases.
     """
     from clauseguard.eval.golden import load_rca
 
@@ -135,31 +201,43 @@ def load_references(
     annotated = _annotated_clauses(annotations_path)
     policy_doc = json.loads(Path(policy_path).read_text()) if policy_path else {}
     mode = policy_doc.get("source_mode", "exploratory")
-    overlay = json.loads(Path(overlay_path).read_text()) if overlay_path else {}
+    overlay = {case_id: OverlayEntry.model_validate(entry) for case_id, entry in
+               (json.loads(Path(overlay_path).read_text()) if overlay_path else {}).items()}
     refs: dict[str, CaseReference] = {}
     for row in load_rca(rca_path):
         sets = [policy.canonical_set(c.category for c in row.expected_causes)] if row.expected_causes else []
-        extra = overlay.get(row.id, {})
-        sets += [policy.canonical_set(s) for s in extra.get("acceptable_sets", [])]
+        extra = overlay.get(row.id, OverlayEntry())
+        sets += [policy.canonical_set(s) for s in extra.acceptable_sets if s]
+        approved = bool(sets) or extra.abstention_acceptable
         membership = policy_doc.get("cases", {}).get(row.id, {}).get("membership", {})
         refs[row.id] = CaseReference(
             case_id=row.id,
-            approved=bool(sets),
-            answerable=True if sets else None,
+            approved=approved,
+            answerable=True if sets else False if approved else None,
             acceptable_sets=tuple(dict.fromkeys(sets)),
             source_label=row.source_labels.get("rca_label"),
             expected_clauses=tuple(dict.fromkeys((c.spec_id, clause_of(c.section) or c.section) for c in row.expected_citations)),
             annotated_clauses=annotated.get(row.id, frozenset()),
-            corpus_gap_clauses=tuple((s, c) for s, c in extra.get("corpus_gap_clauses", [])),
+            corpus_gap_clauses=tuple((s, c) for s, c in extra.corpus_gap_clauses),
             exploratory=mode == "exploratory",
             split=membership.get("split"),
             family=membership.get("group_id"),
             modality=row.inputs,
             source=row.origin,
+            abstention_acceptable=extra.abstention_acceptable,
+            allowed_abstention_reasons=tuple(extra.allowed_abstention_reasons),
+            approval_source="golden" if row.expected_causes else "overlay" if approved else None,
+            approved_by=extra.approved_by, approved_on=extra.approved_on, rationale=extra.rationale,
         )
-    for case_id, spec in (json.loads(Path(abstention_path).read_text()) if abstention_path else {}).items():
-        refs[case_id] = CaseReference(case_id=case_id, approved=True, answerable=bool(spec.get("answerable", False)),
-                                      acceptable_sets=(), exploratory=False, fixture=True)
+    unknown = sorted(set(overlay) - set(refs))
+    if unknown:
+        raise ValueError(f"overlay names cases that are not golden RCA cases: {unknown}")
+    for case_id, raw in (json.loads(Path(abstention_path).read_text()) if abstention_path else {}).items():
+        spec = AbstentionFixture.model_validate(raw)
+        refs[case_id] = CaseReference(case_id=case_id, approved=True, answerable=spec.answerable,
+                                      acceptable_sets=(), exploratory=False, fixture=True,
+                                      allowed_abstention_reasons=tuple(spec.allowed_abstention_reasons),
+                                      approval_source="abstention_file")
     return refs
 
 
@@ -182,6 +260,14 @@ def ratio(numerator: int, denominator: int) -> dict[str, Any]:
     return {"value": numerator / denominator if denominator else None, "numerator": numerator, "denominator": denominator}
 
 
+def format_ratio(item: Mapping[str, Any] | None) -> str:
+    """`0.750 (3/4)`; an unavailable ratio still shows its counts."""
+    if not item:
+        return "unavailable"
+    counts = f"({item.get('numerator')}/{item.get('denominator')})"
+    return f"unavailable {counts}" if item.get("value") is None else f"{item['value']:.3f} {counts}"
+
+
 # ---------------------------------------------------------------- identification
 
 
@@ -195,13 +281,26 @@ class _CaseMatch:
 
 
 def match_case(predicted: frozenset[str], sets: Sequence[frozenset[str]]) -> _CaseMatch:
-    """Compare a predicted set with every approved acceptable set (see `RULES`)."""
+    """Compare a predicted set with every approved acceptable set (see `RULES`).
+
+    With no acceptable set (an abstention-only reference) nothing is exact, every predicted
+    category is a false positive and there is nothing to miss.
+    """
+    if not sets:
+        return _CaseMatch(False, 0, len(predicted), 0, frozenset())
     exact = bool(predicted) and predicted in sets
     if not predicted:
         best = min(sets, key=len)
         return _CaseMatch(False, 0, 0, len(best), best)
     best = max(sets, key=lambda s: (len(s & predicted), -len(s)))
     return _CaseMatch(exact, len(best & predicted), len(predicted - best), len(best - predicted), best)
+
+
+def score_case(view: RunView, ref: CaseReference, policy: EvalPolicy) -> _CaseMatch:
+    """Match one run against its reference; an accepted abstention is exact and adds no counts."""
+    if ref.accepts_abstention(view):
+        return _CaseMatch(True, 0, 0, 0, frozenset())
+    return match_case(policy.canonical_set(view.category_set), ref.acceptable_sets)
 
 
 def identification(views: Sequence[RunView], refs: Mapping[str, CaseReference], policy: EvalPolicy, exploratory: bool) -> dict[str, Any]:
@@ -226,14 +325,18 @@ def identification(views: Sequence[RunView], refs: Mapping[str, CaseReference], 
 
 
 def _pooled(pairs: Sequence[tuple[RunView, CaseReference]], policy: EvalPolicy) -> dict[str, Any]:
-    tp = fp = fn = exact = 0
+    tp = fp = fn = exact = abstentions = 0
     for view, ref in pairs:
-        match = match_case(policy.canonical_set(view.category_set), ref.acceptable_sets)
+        match = score_case(view, ref, policy)
         tp, fp, fn, exact = tp + match.tp, fp + match.fp, fn + match.fn, exact + match.exact
+        abstentions += ref.accepts_abstention(view)
     precision, recall = ratio(tp, tp + fp), ratio(tp, tp + fn)
     p, r = precision["value"], recall["value"]
     f1 = None if p is None or r is None or p + r == 0 else 2 * p * r / (p + r)
-    return {"cases": len(pairs), "exact_cause_set_accuracy": ratio(exact, len(pairs)), "cause_precision": precision,
+    # exact = exact answers (an answered set equal to an acceptable set) + accepted abstentions.
+    return {"cases": len(pairs), "exact_cause_set_accuracy": ratio(exact, len(pairs)),
+            "exact_answered": ratio(exact - abstentions, len(pairs)),
+            "accepted_abstention": ratio(abstentions, len(pairs)), "cause_precision": precision,
             "cause_recall": recall, "cause_f1": {"value": f1, "numerator": None, "denominator": None}}
 
 
@@ -241,7 +344,7 @@ def _per_category(pairs: Sequence[tuple[RunView, CaseReference]], policy: EvalPo
     out: dict[str, Counter[str]] = defaultdict(Counter)
     for view, ref in pairs:
         predicted = policy.canonical_set(view.category_set)
-        match = match_case(predicted, ref.acceptable_sets)
+        match = score_case(view, ref, policy)
         for category in match.best:
             out[category]["reference"] += 1
             out[category]["correct"] += category in predicted
@@ -341,8 +444,12 @@ def judge_metrics(views: Sequence[RunView], judgments: Sequence[ClaimJudgment], 
 def status_block(views: Sequence[RunView], refs: Mapping[str, CaseReference]) -> dict[str, Any]:
     """Answered, abstained, incomplete and failed runs, and the abstention measures."""
     failed = Counter(v.execution_stage or "unknown" for v in views if v.execution_status == "failed")
-    answerable = [v for v in views if refs.get(v.case_id) and refs[v.case_id].approved and refs[v.case_id].answerable is True]
-    unanswerable = [v for v in views if refs.get(v.case_id) and refs[v.case_id].answerable is False]
+    golden = [(v, refs[v.case_id]) for v in views
+              if refs.get(v.case_id) and refs[v.case_id].approved and not refs[v.case_id].fixture]
+    unanswerable = [(v, refs[v.case_id]) for v in views if refs.get(v.case_id) and refs[v.case_id].answerable is False]
+    optional = [(v, r) for v, r in golden if r.answerable is True and r.abstention_acceptable and v.abstained]
+    expected = unanswerable + optional
+    acceptable = [(v, r) for v, r in golden if r.abstention_acceptable]
     return {
         "runs": len(views),
         "answered": sum(v.answered for v in views),
@@ -350,10 +457,16 @@ def status_block(views: Sequence[RunView], refs: Mapping[str, CaseReference]) ->
         "incomplete": sum(v.execution_status == "incomplete" for v in views),
         "failed": sum(v.execution_status == "failed" for v in views),
         "failed_by_stage": dict(sorted(failed.items())),
-        "false_abstention": ratio(sum(v.abstained for v in answerable), len(answerable)),
-        "correct_abstention": ratio(sum(v.abstained for v in unanswerable), len(unanswerable)),
-        "abstention_note": "False abstention needs approved answerable references; correct abstention needs references "
-        "declared unanswerable in a separate abstention file. Zero denominators are unavailable.",
+        "false_abstention": ratio(sum(v.abstained and not r.accepts_abstention(v) for v, r in golden), len(golden)),
+        "correct_abstention": ratio(sum(r.accepts_abstention(v) for v, r in expected), len(expected)),
+        "correct_abstention_by_reference": {
+            "unanswerable": ratio(sum(r.accepts_abstention(v) for v, r in unanswerable), len(unanswerable)),
+            "abstention_acceptable_cases": ratio(sum(r.accepts_abstention(v) for v, r in acceptable), len(acceptable)),
+        },
+        "abstention_reasons": dict(sorted(Counter(v.abstention_reason or "unknown" for v in views if v.abstained).items())),
+        "abstention_note": "False abstention counts abstentions that are not accepted over runs on approved golden "
+        "references; correct abstention counts accepted abstentions (allowed reason only) over runs on unanswerable "
+        "references plus abstentions on cases that also accept an answer. Zero denominators are unavailable.",
     }
 
 
@@ -367,33 +480,63 @@ def _stats(values: Sequence[float]) -> dict[str, Any]:
             "max": round(max(values), 3)}
 
 
+GPU_MEMORY_SCOPE = ("torch.cuda.max_memory_allocated of the generating process: the peak since the process started, "
+                    "not per case; the maximum over runs is the process peak")
+
+
+def _generator_id(view: RunView) -> str:
+    if view.generator_kind == GENERATOR_NOT_CALLED:
+        return GENERATOR_NOT_CALLED
+    return view.served_model or view.requested_model or "unknown"
+
+
+def _is_local(view: RunView) -> bool:
+    """The local generator reports its own latency and GPU memory in `usage`; hosted providers do not."""
+    return "peak_gpu_memory_bytes" in view.usage or "latency_seconds" in view.usage
+
+
+def _tokens(views: Sequence[RunView]) -> dict[str, int]:
+    return {"prompt_tokens": sum(v.usage.get("prompt_tokens") or 0 for v in views),
+            "completion_tokens": sum(v.usage.get("completion_tokens") or 0 for v in views),
+            "runs_with_usage": sum(bool(v.usage) for v in views)}
+
+
+def _gpu_memory(views: Sequence[RunView]) -> dict[str, Any] | str:
+    peaks = [int(v.usage["peak_gpu_memory_bytes"]) for v in views if v.usage.get("peak_gpu_memory_bytes") is not None]
+    if peaks:
+        return {"peak_bytes": max(peaks), "runs_measured": len(peaks), "scope": GPU_MEMORY_SCOPE}
+    if any(_is_local(v) for v in views):
+        return "unavailable: local model ran without a CUDA device"
+    return "unavailable: the hosted provider does not report it"
+
+
+def by_generator(views: Sequence[RunView]) -> dict[str, dict[str, Any]]:
+    """Latency, peak GPU memory and tokens per requested/served model id (a LoRA adapter has its own id)."""
+    out: dict[str, dict[str, Any]] = {}
+    for model in sorted({_generator_id(v) for v in views}):
+        subset = [v for v in views if _generator_id(v) == model]
+        local = any(_is_local(v) for v in subset)
+        latency = [float(v.usage["latency_seconds"]) for v in subset if v.usage.get("latency_seconds") is not None]
+        adapters = sorted({v.usage["adapter_sha256"] for v in subset if v.usage.get("adapter_sha256")})
+        out[model] = {
+            "runs": len(subset),
+            "generator_kinds": sorted({v.generator_kind for v in subset}),
+            "location": "local" if local else "hosted_or_replay",
+            "latency_seconds": _stats(latency) if latency else
+            "unavailable: the provider does not report model latency; see seconds.generation (wall clock)",
+            "generation_wall_seconds": _stats([v.timings["generation"] for v in subset if v.timings.get("generation") is not None]),
+            "peak_gpu_memory": _gpu_memory(subset),
+            "tokens": _tokens(subset),
+            "adapter_sha256": adapters,
+        }
+    return out
+
+
 def resources(views: Sequence[RunView], judgments: Sequence[ClaimJudgment], settings: Mapping[str, Any]) -> dict[str, Any]:
     """Pipeline and judge resources, kept apart. Hosted model memory is not reported by the provider."""
-    by_kind: dict[str, dict[str, Any]] = {}
-    for kind in sorted({v.generator_kind for v in views}):
-        subset = [v for v in views if v.generator_kind == kind]
-        stage_name = "replay_loading" if kind == "replay" else "generation"
-        by_kind[kind] = {
-            "runs": len(subset),
-            "seconds": {
-                "retrieval_at_snapshot_time": _stats([v.timings["original_retrieval"] for v in subset if "original_retrieval" in v.timings]),
-                stage_name: _stats([v.timings["generation"] for v in subset if "generation" in v.timings]),
-                "validation": _stats([v.timings["validation"] for v in subset if "validation" in v.timings]),
-                "total": _stats([v.timings["total"] for v in subset if "total" in v.timings]),
-            },
-        }
-    rss = [v.resources["peak_rss"] for v in views if v.resources.get("peak_rss") is not None]
     judge_seconds = [j.seconds for j in judgments if j.status != "judge_failed"]
     return {
-        "pipeline": {
-            "by_generator_kind": by_kind,
-            "prompt_tokens": sum(v.usage.get("prompt_tokens") or 0 for v in views),
-            "completion_tokens": sum(v.usage.get("completion_tokens") or 0 for v in views),
-            "client_process_peak_rss_bytes": max(rss) if rss else None,
-            "client_memory_scope": "whole client process at run time, not a single run; not hosted model memory",
-            "hosted_model_memory": "unavailable: the hosted provider does not report it",
-            "gpu_memory": "unavailable: not measured",
-        },
+        "pipeline": pipeline_resources(views),
         "judge": {
             "judgments": len(judgments),
             "seconds": _stats(judge_seconds) | {"total": round(sum(judge_seconds), 3)},
@@ -402,6 +545,71 @@ def resources(views: Sequence[RunView], judgments: Sequence[ClaimJudgment], sett
             "cost": "unavailable: the provider reports tokens, not price",
         },
         "settings": dict(settings),
+    }
+
+
+def max_tokens_reached(views: Sequence[RunView]) -> dict[str, Any]:
+    """Completions whose completion_tokens reached max_tokens, over runs that record both."""
+    measured = [(v.usage["completion_tokens"], v.generation_settings["max_tokens"]) for v in views
+                if v.usage.get("completion_tokens") is not None and v.generation_settings.get("max_tokens") is not None]
+    return ratio(sum(used >= cap for used, cap in measured), len(measured))
+
+
+# Run record timing key -> metrics key, in pipeline order. The retrieval timing was recorded when the
+# snapshot was taken; evaluation replays the snapshot ("assembly") and never re-runs retrieval.
+PIPELINE_STAGES = (("original_retrieval", "retrieval_at_snapshot_time"), ("assembly", "assembly"),
+                   ("projection", "projection"), ("prompt", "prompt"), ("render", "render"),
+                   ("generation", "generation"), ("validation", "validation"), ("total", "total"))
+RSS_UNIT_BYTES = {"bytes": 1, "kilobytes": 1024}
+
+
+def client_peak_rss(views: Sequence[RunView]) -> dict[str, Any]:
+    """Maximum ru_maxrss over runs in bytes; ru_maxrss is bytes on macOS and kilobytes on Linux."""
+    measured, unknown = [], set()
+    for v in views:
+        value, unit = v.resources.get("peak_rss"), v.resources.get("peak_rss_unit")
+        if value is None:
+            continue
+        if unit in RSS_UNIT_BYTES:
+            measured.append((int(value) * RSS_UNIT_BYTES[unit], unit))
+        else:
+            unknown.add(str(unit))
+    reason = None
+    if not measured:
+        reason = (f"unavailable: unknown peak_rss_unit {sorted(unknown)}" if unknown else
+                  "unavailable: no run recorded peak_rss")
+    return {"peak_bytes": max(b for b, _ in measured) if measured else None, "runs_measured": len(measured),
+            "runs_unmeasured": len(views) - len(measured), "source_units": sorted({u for _, u in measured}),
+            "reason": reason}
+
+
+def pipeline_resources(views: Sequence[RunView]) -> dict[str, Any]:
+    """Generator-side timings, tokens and memory for a set of runs."""
+    by_kind: dict[str, dict[str, Any]] = {}
+    for kind in sorted({v.generator_kind for v in views}):
+        subset = [v for v in views if v.generator_kind == kind]
+        stage_name = "replay_loading" if kind == "replay" else "generation"
+        by_kind[kind] = {
+            "runs": len(subset),
+            "seconds": {(stage_name if key == "generation" else label):
+                        _stats([v.timings[key] for v in subset if v.timings.get(key) is not None])
+                        for key, label in PIPELINE_STAGES},
+        }
+    rss = client_peak_rss(views)
+    gpu = _gpu_memory(views)
+    tokens = _tokens(views)
+    return {
+        "by_generator_kind": by_kind,
+        "by_generator": by_generator(views),
+        "prompt_tokens": tokens["prompt_tokens"],
+        "completion_tokens": tokens["completion_tokens"],
+        "max_tokens_reached": max_tokens_reached(views),
+        "client_process_peak_rss_bytes": rss.pop("peak_bytes"),
+        "client_process_peak_rss": rss,
+        "client_memory_scope": "whole client process at run time, not a single run; not hosted model memory",
+        "hosted_model_memory": "unavailable: the hosted provider does not report it",
+        "gpu_memory": gpu if isinstance(gpu, dict) else "unavailable: not measured",
+        "usage_note": "With revisions on, usage and the generation timing hold the last generation call of a run only.",
     }
 
 
@@ -425,9 +633,7 @@ def error_tags(view: RunView, ref: CaseReference | None, judgments: Sequence[Cla
         if gap:
             tags.append({"tag": "corpus_gap", "provisional": False, "evidence": {"clauses_missing_from_corpus": gap}})
         supplied = all(c in packet_clauses for c in ref.expected_clauses)
-        if ref.approved and view.complete and supplied and not (
-            view.answered and match_case(policy.canonical_set(view.category_set), ref.acceptable_sets).exact
-        ):
+        if ref.approved and view.complete and supplied and not score_case(view, ref, policy).exact:
             tags.append({"tag": "generation_miss", "provisional": False,
                          "evidence": {"expected_evidence_supplied": True, "outcome": view.result_status}})
     known = view.packet_evidence_ids
@@ -456,6 +662,10 @@ def case_rows(views: Sequence[RunView], refs: Mapping[str, CaseReference], judgm
             "result_status": view.result_status, "abstention_reason": view.abstention_reason,
             "categories": sorted(view.category_set), "reference_approved": bool(ref and ref.approved),
             "case_status": "fixture" if ref and ref.fixture else "exploratory" if (ref is None or ref.exploratory) else "scored",
+            "split": ref.split if ref else None,
+            "exact": score_case(view, ref, policy).exact if ref and ref.approved else None,
+            "abstention_accepted": bool(ref and ref.accepts_abstention(view)),
+            "reference": ref.provenance() if ref else None,
             "structure": case_structure(view, policy),
             "judgments": dict(sorted(Counter(j.decision or j.status for j in mine).items())),
             "tags": error_tags(view, ref, mine, policy),
@@ -482,7 +692,8 @@ def support_block(views: Sequence[RunView], refs: Mapping[str, CaseReference]) -
         "cases": len(present),
         "by_source": dict(Counter(r.source or "unknown" for r in present)),
         "by_modality": dict(Counter(r.modality or "unknown" for r in present)),
-        "by_cause_count": dict(Counter(str(len(r.acceptable_sets[0])) if r.acceptable_sets else "unknown" for r in present)),
+        "by_cause_count": dict(Counter(str(len(r.acceptable_sets[0])) if r.acceptable_sets
+                                       else "abstention_only" if r.approved else "unknown" for r in present)),
         "by_split": dict(Counter(r.split or "unknown" for r in present)),
         "recording_families": len(families),
         "note": "Cases that share a recording family or overlapping windows are not independent.",
@@ -513,6 +724,91 @@ def retrieval_section(run_dir: Path | str | None) -> dict[str, Any]:
     return {"status": "included", "source": str(run_dir), "metrics": json.loads(path.read_text())}
 
 
+def split_blocks(views: Sequence[RunView], refs: Mapping[str, CaseReference], judgments: Sequence[ClaimJudgment],
+                 policy: EvalPolicy) -> dict[str, Any]:
+    """Identification, structure, support, status and generator resources per reference split."""
+    splits = sorted({refs[v.case_id].split or "unknown" for v in views if v.case_id in refs and not refs[v.case_id].fixture})
+    out: dict[str, Any] = {}
+    for split in splits:
+        subset = [v for v in views if v.case_id in refs and not refs[v.case_id].fixture
+                  and (refs[v.case_id].split or "unknown") == split]
+        ids = {v.run_id for v in subset}
+        out[split] = {
+            "cases": len(subset),
+            "identification": {"scored": identification(subset, refs, policy, exploratory=False),
+                               "exploratory": identification(subset, refs, policy, exploratory=True)},
+            "structure": structure(subset, policy),
+            "support": judge_metrics(subset, [j for j in judgments if j.run_id in ids], policy),
+            "status": status_block(subset, refs),
+            "resources": pipeline_resources(subset),
+        }
+    return out
+
+
+BASELINE_ABSTENTION_REASON = "insufficient_mechanism"
+BASELINES = {
+    "always_abstain": "every case abstains, with its first allowed abstention reason (insufficient_mechanism when "
+    "the reference allows any reason)",
+    "source_label": "every case answers exactly {source_label}, the dataset's injected label; a case without one "
+    "predicts the empty set",
+}
+
+
+def _baseline_view(case_id: str, categories: Sequence[str], reason: str | None) -> RunView:
+    return RunView(
+        run_id=f"baseline:{case_id}", case_id=case_id, execution_status="complete", execution_stage=None,
+        execution_reason=None, result_status="abstained" if reason else "answered", abstention_reason=reason,
+        claims=(), causes=tuple({"category": c, "claim_ids": []} for c in categories), packet={},
+        generator_kind="baseline", requested_model=None, served_model=None, prompt_version="none",
+        generation_settings={}, timings={}, usage={}, resources={}, detector_label=None)
+
+
+def reference_baselines(views: Sequence[RunView], refs: Mapping[str, CaseReference], policy: EvalPolicy) -> dict[str, Any]:
+    """Two baselines computed from the references alone, over the evaluated cases (not runs)."""
+    cases = sorted({v.case_id for v in views if v.case_id in refs and not refs[v.case_id].fixture})
+    made = {
+        "always_abstain": [_baseline_view(c, (), (refs[c].allowed_abstention_reasons or (BASELINE_ABSTENTION_REASON,))[0])
+                           for c in cases],
+        "source_label": [_baseline_view(c, (refs[c].source_label,) if refs[c].source_label else (), None) for c in cases],
+    }
+
+    def score(subset: Sequence[RunView]) -> dict[str, Any]:
+        status = status_block(subset, refs)
+        return {"cases": len(subset),
+                "identification": {"scored": identification(subset, refs, policy, exploratory=False),
+                                   "exploratory": identification(subset, refs, policy, exploratory=True)},
+                "status": {k: status[k] for k in ("answered", "abstained", "false_abstention", "correct_abstention",
+                                                  "correct_abstention_by_reference")}}
+
+    return {name: {"baseline": True, "definition": BASELINES[name], "overall": score(baseline),
+                   "by_split": {split: score([v for v in baseline if (refs[v.case_id].split or "unknown") == split])
+                                for split in sorted({refs[c].split or "unknown" for c in cases})}}
+            for name, baseline in made.items()}
+
+
+def reference_provenance(refs: Mapping[str, CaseReference]) -> dict[str, Any]:
+    """How every approved reference was approved, so the report can show who approved what."""
+    approved = sorted((r for r in refs.values() if r.approved), key=lambda r: r.case_id)
+    return {
+        "by_source": dict(sorted(Counter(r.approval_source or "unknown" for r in approved).items())),
+        "abstention_only": sum(not r.acceptable_sets and not r.fixture for r in approved),
+        "abstention_acceptable": sum(r.abstention_acceptable for r in approved),
+        "cases": {r.case_id: r.provenance() for r in approved if not r.fixture},
+    }
+
+
+def references_sha256(refs: Mapping[str, CaseReference]) -> str:
+    """Digest of every reference field (sets, abstention rules, approvals); the eval policy hash does not cover them."""
+    def plain(value: Any) -> Any:
+        if isinstance(value, (set, frozenset)):
+            return sorted(plain(v) for v in value)
+        if isinstance(value, (tuple, list)):
+            return [plain(v) for v in value]
+        return value
+
+    return _digest({case_id: {k: plain(v) for k, v in asdict(ref).items()} for case_id, ref in sorted(refs.items())})
+
+
 def evaluate(inputs: EvaluationInputs) -> dict[str, Any]:
     """Assemble the full, deterministic metrics report."""
     views, refs, policy = inputs.views, inputs.refs, inputs.policy
@@ -528,11 +824,15 @@ def evaluate(inputs: EvaluationInputs) -> dict[str, Any]:
         blockers.append("Exploratory identification is blocked: " + exploratory["reason"] + ".")
     if judge_models & {g for g in generators if g}:
         blockers.append("The judge model is also a generator model for these runs.")
+    unsigned = sorted(r.case_id for r in refs.values() if r.approval_source == "overlay" and not r.approved_by)
+    if unsigned:
+        blockers.append(f"Overlay-approved references without approved_by: {', '.join(unsigned)}.")
     return {
         "evaluation_status": "exploratory_provisional",
         "human_review_status": "pending",
         "policy_version": policy.version,
         "policy_sha256": policy.sha256,
+        "references_sha256": references_sha256(refs),
         "identification": {"scored": scored, "exploratory": exploratory,
                            "agreement_with_source_labels": agreement_blocks(views, refs, policy)},
         "structure": structure(views, policy),
@@ -540,6 +840,9 @@ def evaluate(inputs: EvaluationInputs) -> dict[str, Any]:
         "status": status_block(views, refs),
         "retrieval": retrieval_section(inputs.retrieval_run),
         "case_support": support_block(views, refs),
+        "by_split": split_blocks(views, refs, inputs.judgments, policy),
+        "reference_provenance": reference_provenance(refs),
+        "baselines": reference_baselines(views, refs, policy),
         "error_tags": tag_summary(rows),
         "blockers": blockers,
         "cases": rows,

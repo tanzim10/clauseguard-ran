@@ -33,6 +33,7 @@ remains outside its scope.
 - [Task 4.8 — Evaluation of base RCA results](#task-48--evaluation-of-base-rca-results--2026-11-18)
 - [Task 4.9 — Cited SLM training examples](#task-49--cited-slm-training-examples--2026-11-25)
 - [Task 4.10 — QLoRA adapter for the local SLM](#task-410--qlora-adapter-for-the-local-slm--2026-11-27)
+- [Task 4.11 — Final RCA comparison and error analysis](#task-411--final-rca-comparison-and-error-analysis--2026-11-30)
 - [Adding a New Phase](#adding-a-new-phase)
 
 ## Phase 1 — Corpus Manifest Validation
@@ -2123,7 +2124,7 @@ New code: `rca/training_inputs.py`, `rca/training_baselines.py`, `rca/training_c
 
 **Status:** This run selected epoch 3. On the 12 golden cases the adapted model was fully correct on 6 and partial on 3, which is 9/12 (75%).
 
-**PR:** TBD
+**PR:** [#85 — Add QLoRA adapter training and golden comparison](https://github.com/tanzim10/clauseguard-ran/pull/85)
 
 ### Delivered
 
@@ -2167,7 +2168,86 @@ The adapted model did better than the untuned one, and it was not exact on every
 
 - The training release has no abstention targets. The adapted model abstained on 0 of the 12 golden cases.
 - The 10 validation rows chose the epoch, so that loss is not a held-out exam.
-- The four-configuration comparison remains Task 4.11.
+
+
+## Task 4.11 — Final RCA comparison and error analysis — 2026-11-30
+
+**Focus:** [Issue #76](https://github.com/tanzim10/clauseguard-ran/issues/76) — run the RCA configurations on the same golden cases, seal a frozen comparison manifest, and score paired runs with approved references and human output review.
+
+**Status:** Exploratory and provisional. Compared reference (large-model baseline), adapted and control Qwen3.5-4B, and kpi_summary_rag on all 12 golden cases (5 development, 7 test). `text_rag` was not run (no approved incident text). Paired check **0 violations**. Adapted nears reference on output review given public-only training data.
+
+**PR:** [#86 — Run final RCA comparison with frozen manifests and reports](https://github.com/tanzim10/clauseguard-ran/pull/86)
+
+### Delivered
+
+In simple words: every configuration used the same retrieved specification excerpts for the same 12 cases. Code checks that each saved run differs only where its configuration says it should. Strict and lenient golden references were approved in overlay files. Side-by-side scoring flows through `compare_rca` and `report_rca` without recomputing judge scores in the report step.
+
+| Run | Configuration | Model |
+|---|---|---|
+| reference | `base_llm_full` | `nvidia/nemotron-3-ultra-550b-a55b` (hosted) |
+| adapted | `adapted_slm_full` | Qwen3.5-4B + Task 4.10 LoRA (4-bit) |
+| control | `base_llm_full` | untuned Qwen3.5-4B |
+| kpi_summary_rag | `kpi_summary_rag` | Nemotron 3 Ultra with a fixed minimal question |
+
+- `eval/rca_compare.py`, `cli/compare_rca.py`: comparison spec, frozen manifest, cohort and paired check.
+- `eval/rca_eval.py`: policy `rca-eval-v2`, abstention references, overlay provenance and resource fields for reports.
+- `eval/rca_review.py`, `eval/rca_report.py`, `cli/report_rca.py`: review records and published markdown report from stored artifacts.
+
+### Technical implementation
+
+- **Manifest** pins golden release hashes, snapshot IDs, per-run configuration and record hashes, evaluation policy, reference overlay hash and judge settings.
+- **Paired check** matches cases by ID and enforces shared packets, snapshots, prompts and generation settings within each comparison pair.
+- **Strict references** treat all 12 cases as abstention-only under the golden author's wording. **Lenient references** also accept a single cause the author names as possible.
+- **Report** reads stored `metrics.json` and review records; it does not re-run the judge or re-score prompts by stage. Stage-level pass and fail counts stay in artifact files only, not in this summary.
+
+### Results
+
+Golden cases, **12** total (5 development, 7 test). **Reference** (hosted Nemotron, full prompt) is the **baseline** for what a large model can do on this public release. Headline scores use **human output review**, **run outcome**, and **faithfulness**; strict and lenient reference counts are supplementary (see limits).
+
+**Run outcomes (answered / abstained / failed):**
+
+| Run | Answered | Abstained | Failed |
+|---|---|---|---|
+| reference | 6 | 3 | 3 |
+| adapted | 9 | 2 | 1 |
+| control | 3 | 3 | 7 |
+| kpi_summary_rag | 3 | 5 | 4 |
+
+**Human output review (correct / partial / incorrect):**
+
+| Run | Correct | Partial | Incorrect | Correct counting partial |
+|---|---|---|---|---|
+| reference | 4 | 5 | 3 | — |
+| adapted | 7 | 2 | 3 | 9/12 (75%) |
+| control | 3 | 3 | 6 | — |
+| kpi_summary_rag | 2 | 4 | 6 | — |
+
+**Faithfulness** (automated judge on cited claims; `minimax-m3.1-flash`, one pass):
+
+| Run | Rate | Fully supported claims |
+|---|---|---|
+| reference | 0.65 | cited-claim rate |
+| adapted | ~0.675 | cited-claim rate |
+| control | — | too few valid claims |
+| kpi_summary_rag | ~0.55 | cited-claim rate (lowest of the three) |
+
+**Other:** paired check **0 violations**; **citation and cause-link coverage 1.000** on runs that made claims. Headline **provisional faithfulness** uses fully supported over **cited, judged claims** (see faithfulness table).
+
+In simple words: the **reference** large model leads on reviewed quality when runs complete. The **adapted** SLM is **closest to that baseline** (7 fully correct, 1 failure) on **public Task 4.9 data only** — strong for the data budget, with **provisional faithfulness ~0.675 vs reference ~0.65** on cited claims, and room to improve output review via **more examples, abstention training, and output formatting**. The **untuned control** small model is **not competitive** (7 failures, 3 fully correct). **kpi_summary_rag** (same large model, minimal question) is **worse than reference** on output review (2 correct, 6 incorrect, 4 failures). The bottleneck is **training data scale**, not the comparison harness.
+
+**Appendix — reference overlays (sensitivity, not headline):** strict correct **4 / 0 / 1 / 6** and lenient **8 / 11 / 1 / 6** for reference, adapted, control, and kpi_summary_rag (each out of 12).
+
+### Verification
+
+- `uv run pytest tests/test_rca_compare.py tests/test_rca_report.py tests/test_rca_review.py tests/test_rca_eval.py tests/test_rca_eval_cli.py tests/test_rca_runs.py`: 106 passed on the ported tree.
+- No live GPU, NVIDIA API or Qdrant calls in those tests.
+
+### Limits and follow-ups
+
+- **Small, exposed set:** 7 test cases were read during Tasks 4.7–4.8; treat small margins as development evidence only.
+- **Strict reference = abstention:** headline strict scores measure abstention fit, not cause identification.
+- **No incident-text arm** until golden data includes approved independent text.
+- **Model:** issue #76 names Qwen3-8B; the local runs use Qwen3.5-4B as in Task 4.10.
 
 
 ## Adding a New Phase

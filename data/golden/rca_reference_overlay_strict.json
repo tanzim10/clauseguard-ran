@@ -1,0 +1,141 @@
+{
+  "rca_001": {
+    "acceptable_sets": [],
+    "abstention_acceptable": true,
+    "allowed_abstention_reasons": [
+      "conflicting_evidence",
+      "insufficient_mechanism"
+    ],
+    "approved_by": "tanzim10",
+    "approved_on": "2026-11-27",
+    "rationale": "Author: \"They cannot distinguish interference from a loss of received power.\" \"The evidence does not establish co-channel interference or its severity.\" \"nothing that separates mild from severe interference\" No category is approved. The author names two competing explanations (interference, received-power loss) and only partial mechanism support, so conflicting_evidence and insufficient_mechanism fit; the KPI change itself is large and never called weak, so insufficient_incident_evidence is not accepted."
+  },
+  "rca_002": {
+    "acceptable_sets": [],
+    "abstention_acceptable": true,
+    "allowed_abstention_reasons": [
+      "conflicting_evidence",
+      "insufficient_mechanism"
+    ],
+    "approved_by": "tanzim10",
+    "approved_on": "2026-11-27",
+    "rationale": "Author: \"They cannot distinguish interference from a loss of received power.\" \"The evidence does not establish co-channel interference or its severity.\" \"nothing that separates mild from severe interference\" No category is approved. The author names two competing explanations (interference, received-power loss) and only partial mechanism support, so conflicting_evidence and insufficient_mechanism fit; the KPI change itself is large and never called weak, so insufficient_incident_evidence is not accepted."
+  },
+  "rca_003": {
+    "acceptable_sets": [],
+    "abstention_acceptable": true,
+    "allowed_abstention_reasons": [
+      "conflicting_evidence",
+      "insufficient_mechanism",
+      "insufficient_incident_evidence"
+    ],
+    "approved_by": "tanzim10",
+    "approved_on": "2026-11-27",
+    "rationale": "Author: \"The measurements do not establish resource saturation, congestion, buffer overflow, or a radio fault.\" \"A buffer-overflow fault produces a similar load signature in this data\" \"so this is a relative load rise, not a saturated cell\" No category is approved. The author's positive finding (increased traffic load) is not a taxonomy category, and congestion and buffer overflow are named as competing, unestablished readings, so a substantive abstention is the faithful answer."
+  },
+  "rca_004": {
+    "acceptable_sets": [],
+    "abstention_acceptable": true,
+    "allowed_abstention_reasons": [
+      "conflicting_evidence",
+      "insufficient_mechanism",
+      "insufficient_incident_evidence"
+    ],
+    "approved_by": "tanzim10",
+    "approved_on": "2026-11-27",
+    "rationale": "Author: \"These measurements suggest a possible backlog, but they do not establish congestion or buffer overflow.\" \"congestion vs. a scheduling fault is not fully separable from KPIs\" No category is approved. The author names congestion, buffer overflow and a scheduling fault as unseparated explanations of a possible backlog, so a substantive abstention is the faithful answer."
+  },
+  "rca_005": {
+    "acceptable_sets": [],
+    "abstention_acceptable": true,
+    "allowed_abstention_reasons": [
+      "conflicting_evidence",
+      "insufficient_mechanism",
+      "insufficient_incident_evidence"
+    ],
+    "approved_by": "tanzim10",
+    "approved_on": "2026-11-27",
+    "rationale": "Author: \"These measurements suggest a possible backlog, but they do not establish congestion or buffer overflow.\" \"congestion vs. a scheduling fault is not fully separable from KPIs\" No category is approved. The author names congestion, buffer overflow and a scheduling fault as unseparated explanations of a possible backlog, so a substantive abstention is the faithful answer."
+  },
+  "rca_006": {
+    "acceptable_sets": [],
+    "abstention_acceptable": true,
+    "allowed_abstention_reasons": [
+      "conflicting_evidence",
+      "insufficient_mechanism",
+      "insufficient_incident_evidence"
+    ],
+    "approved_by": "tanzim10",
+    "approved_on": "2026-11-27",
+    "rationale": "Author: \"buffer overflow is therefore not an acceptable conclusion here, and congestion is equally consistent\" \"The measurements do not establish resource saturation, congestion, buffer overflow, or a radio fault.\" No category is approved. Congestion is only 'equally consistent' and not established, and buffer overflow (the dataset label) is explicitly rejected, so a substantive abstention is the faithful answer."
+  },
+  "rca_007": {
+    "acceptable_sets": [],
+    "abstention_acceptable": true,
+    "allowed_abstention_reasons": [
+      "conflicting_evidence",
+      "insufficient_mechanism",
+      "insufficient_incident_evidence"
+    ],
+    "approved_by": "tanzim10",
+    "approved_on": "2026-11-27",
+    "rationale": "Author: \"buffer overflow is therefore not an acceptable conclusion here, and congestion is equally consistent\" \"The measurements do not establish resource saturation, congestion, buffer overflow, or a radio fault.\" No category is approved. Congestion is only 'equally consistent' and not established, and buffer overflow (the dataset label) is explicitly rejected, so a substantive abstention is the faithful answer."
+  },
+  "rca_008": {
+    "acceptable_sets": [],
+    "abstention_acceptable": true,
+    "allowed_abstention_reasons": [
+      "conflicting_evidence",
+      "insufficient_mechanism"
+    ],
+    "approved_by": "tanzim10",
+    "approved_on": "2026-11-27",
+    "rationale": "Author: \"They cannot distinguish interference from a loss of received power.\" \"The evidence does not establish co-channel interference or its severity.\" \"nothing that separates mild from severe interference\" No category is approved. The author names two competing explanations (interference, received-power loss) and only partial mechanism support, so conflicting_evidence and insufficient_mechanism fit; the KPI change itself is large and never called weak, so insufficient_incident_evidence is not accepted."
+  },
+  "rca_009": {
+    "acceptable_sets": [],
+    "abstention_acceptable": true,
+    "allowed_abstention_reasons": [
+      "conflicting_evidence",
+      "insufficient_mechanism"
+    ],
+    "approved_by": "tanzim10",
+    "approved_on": "2026-11-27",
+    "rationale": "Author: \"They cannot distinguish interference from a loss of received power.\" \"The evidence does not establish co-channel interference or its severity.\" \"nothing that separates mild from severe interference\" No category is approved. The author names two competing explanations (interference, received-power loss) and only partial mechanism support, so conflicting_evidence and insufficient_mechanism fit; the KPI change itself is large and never called weak, so insufficient_incident_evidence is not accepted."
+  },
+  "rca_010": {
+    "acceptable_sets": [],
+    "abstention_acceptable": true,
+    "allowed_abstention_reasons": [
+      "conflicting_evidence",
+      "insufficient_mechanism"
+    ],
+    "approved_by": "tanzim10",
+    "approved_on": "2026-11-27",
+    "rationale": "Author: \"They cannot distinguish interference from a loss of received power.\" \"The evidence does not establish co-channel interference or its severity.\" \"nothing that separates mild from severe interference\" No category is approved. The author names two competing explanations (interference, received-power loss) and only partial mechanism support, so conflicting_evidence and insufficient_mechanism fit; the KPI change itself is large and never called weak, so insufficient_incident_evidence is not accepted."
+  },
+  "rca_011": {
+    "acceptable_sets": [],
+    "abstention_acceptable": true,
+    "allowed_abstention_reasons": [
+      "conflicting_evidence",
+      "insufficient_mechanism",
+      "insufficient_incident_evidence"
+    ],
+    "approved_by": "tanzim10",
+    "approved_on": "2026-11-27",
+    "rationale": "Author: \"The measurements do not establish resource saturation, congestion, buffer overflow, or a radio fault.\" \"A buffer-overflow fault produces a similar load signature in this data\" \"so this is a relative load rise, not a saturated cell\" No category is approved. The author's positive finding (increased traffic load) is not a taxonomy category, and congestion and buffer overflow are named as competing, unestablished readings, so a substantive abstention is the faithful answer."
+  },
+  "rca_012": {
+    "acceptable_sets": [],
+    "abstention_acceptable": true,
+    "allowed_abstention_reasons": [
+      "conflicting_evidence",
+      "insufficient_mechanism",
+      "insufficient_incident_evidence"
+    ],
+    "approved_by": "tanzim10",
+    "approved_on": "2026-11-27",
+    "rationale": "Author: \"The measurements do not establish resource saturation, congestion, buffer overflow, or a radio fault.\" \"A buffer-overflow fault produces a similar load signature in this data\" \"so this is a relative load rise, not a saturated cell\" No category is approved. The author's positive finding (increased traffic load) is not a taxonomy category, and congestion and buffer overflow are named as competing, unestablished readings, so a substantive abstention is the faithful answer."
+  }
+}

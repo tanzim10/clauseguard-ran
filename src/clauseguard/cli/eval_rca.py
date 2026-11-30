@@ -131,7 +131,7 @@ def _write(output: Path, policy: EvalPolicy, judge: JudgePolicy, judgments: Sequ
     (output / "eval.json").write_text(json.dumps({
         "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "run_ids": [v.run_id for v in views], "superseded_run_ids": [s for v in views for s in v.superseded],
-        "run_directories": [str(p) for p in args.runs],
+        "run_directories": [str(p.resolve()) for p in args.runs],
         "hardware": {"platform": platform.platform(), "machine": platform.machine(),
                      "python": platform.python_version(), "cpus": os.cpu_count()},
         "command": " ".join(sys.argv),

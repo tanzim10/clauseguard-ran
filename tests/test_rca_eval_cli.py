@@ -93,3 +93,51 @@ def test_judged_run_reports_support_and_exit_status_reflects_missing_decisions(t
 def test_unreadable_runs_are_a_start_error(tmp_path):
     (tmp_path / "empty" / "runs").mkdir(parents=True)
     assert eval_rca.main(args(tmp_path, "--no-judge", runs=tmp_path / "empty")) == 2
+
+
+def test_overlay_abstention_only_case_is_an_approved_golden_reference_with_provenance(tmp_path):
+    overlay = tmp_path / "overlay.json"
+    overlay.write_text(json.dumps({"rca_001": {
+        "acceptable_sets": [], "abstention_acceptable": True,
+        "allowed_abstention_reasons": ["conflicting_evidence", "insufficient_mechanism"],
+        "approved_by": "reviewer A", "approved_on": "2026-11-26", "rationale": "the KPIs fit two faults"}}))
+    refs = load_references(GOLDEN / "rca.jsonl", GOLDEN / "annotations.jsonl", GOLDEN / "rca_policy.json", overlay)
+    case = refs["rca_001"]
+    assert case.approved and not case.fixture and case.exploratory and case.answerable is False
+    assert case.split == "dev" and case.family and case.source_label == "Co-Channel Interference (Severe)"
+    assert (case.approval_source, case.approved_by, case.rationale) == ("overlay", "reviewer A", "the KPIs fit two faults")
+    assert not refs["rca_002"].approved and refs["rca_002"].approval_source is None
+
+
+def test_overlay_with_an_unknown_key_is_refused(tmp_path):
+    overlay = tmp_path / "overlay.json"
+    overlay.write_text(json.dumps({"rca_001": {"abstention_acceptible": True}}))
+    with pytest.raises(ValueError):
+        load_references(GOLDEN / "rca.jsonl", GOLDEN / "annotations.jsonl", GOLDEN / "rca_policy.json", overlay)
+
+
+def test_overlay_approved_abstention_fills_the_exploratory_group_end_to_end(tmp_path, runs):
+    overlay = tmp_path / "overlay.json"
+    overlay.write_text(json.dumps({"rca_002": {"abstention_acceptable": True, "approved_by": "reviewer A"}}))
+    assert eval_rca.main(args(tmp_path, "--no-judge", "--overlay", str(overlay), runs=runs)) == 0
+    metrics = json.loads((tmp_path / "out" / "metrics.json").read_text())
+    exploratory = metrics["identification"]["exploratory"]
+    assert exploratory["status"] == "available"
+    assert exploratory["with_failures"]["exact_cause_set_accuracy"] == {"value": 1.0, "numerator": 1, "denominator": 1}
+    assert metrics["reference_provenance"]["cases"]["rca_002"]["approved_by"] == "reviewer A"
+
+
+def test_overlay_naming_an_unknown_case_is_refused(tmp_path):
+    overlay = tmp_path / "overlay.json"
+    overlay.write_text(json.dumps({"rca_01": {"abstention_acceptable": True}}))
+    with pytest.raises(ValueError, match="rca_01"):
+        load_references(GOLDEN / "rca.jsonl", GOLDEN / "annotations.jsonl", GOLDEN / "rca_policy.json", overlay)
+
+
+def test_overlay_with_reasons_but_no_abstention_acceptable_stops_the_evaluation(tmp_path, runs, capsys):
+    """Review 4.11: reasons without abstention_acceptable would be silently ignored by scoring; refuse them."""
+    overlay = tmp_path / "overlay.json"
+    overlay.write_text(json.dumps({"rca_002": {"acceptable_sets": [["Antenna Failure"]],
+                                               "allowed_abstention_reasons": ["conflicting_evidence"]}}))
+    assert eval_rca.main(args(tmp_path, "--no-judge", "--overlay", str(overlay), runs=runs)) == 2
+    assert "abstention_acceptable" in capsys.readouterr().err and not (tmp_path / "out").exists()

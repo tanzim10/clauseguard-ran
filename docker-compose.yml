@@ -30,6 +30,12 @@ services:
     networks:
       - clauseguard-net
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/ready').status in (200,503) else 1)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 15s
+      retries: 10
 
   mcp:
     profiles: ["mcp"]

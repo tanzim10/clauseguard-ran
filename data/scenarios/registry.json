@@ -1,0 +1,4 @@
+{
+  "rca_001": {"golden_id": "rca_001", "directory": "rca_001", "description": "Uplink SNR/RSRP/BLER degradation, 5G NR cell"},
+  "INC-2026-0142": {"golden_id": "rca_001", "directory": "rca_001", "description": "Vendor-side demo incident id, mapped to rca_001"}
+}

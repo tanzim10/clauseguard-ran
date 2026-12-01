@@ -43,6 +43,12 @@ data/spotlight/
 data/scenarios/*
 !data/scenarios/.gitkeep
 !data/scenarios/scenarios.example.jsonl
+# Task 5.1: the one reviewed, self-contained incident bundle the demo ships with (packet, audits,
+# retrieval manifest + snapshot, saved generator recordings for replay). Not confidential: derived
+# from the already-public TelecomTS case and 3GPP specification text used throughout Task 4.
+!data/scenarios/registry.json
+!data/scenarios/rca_001/
+!data/scenarios/rca_001/**
 data/golden/golden_eval.jsonl
 data/golden/rca_drafts/
 scripts/rca_drafts/
@@ -55,6 +61,8 @@ artifacts/experiments/**
 artifacts/cache/**
 artifacts/eval/*/
 artifacts/rca/candidates-*/
+# Task 5.1: run records the API writes per call (run_id-keyed JSON); not a deliverable.
+artifacts/rca_runs/**
 models/*
 !models/.gitkeep
 docs/*
@@ -80,5 +88,4 @@ logs/
 # UI (later)
 src/ui/node_modules/
 src/ui/dist/
-.gstack/
 artifacts/rca_eval/*/

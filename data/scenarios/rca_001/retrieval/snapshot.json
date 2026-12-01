@@ -1,0 +1,138 @@
+{
+  "case": {
+    "case_id": "telecomts-61a3b56949b3d19375eb5d474a8728cc3640aa3e4c32f05bf5fa813ec7bc1af9",
+    "dataset": "TelecomTS",
+    "packet_sha256": "fbaf7cddbaf1e1e50d25516a7600ebc5a05d10e97e669d0c26665f46255da3a9",
+    "scenario_id": "telecomts-61a3b56949b3d19375eb5d474a8728cc3640aa3e4c32f05bf5fa813ec7bc1af9"
+  },
+  "filtered": [],
+  "manifest_sha256": "8f6cf9880ac3eba8f0f4fc2a59fb1132ecdf5cf7598a401d78682104e87a8a0f",
+  "passages": [
+    {
+      "chunk_id": "3GPP TS 32.425::A.9 Monitoring of RF performance::353",
+      "clause": "A.9 Monitoring of RF performance",
+      "content_sha256": "fc80be1d7bd9fd256fdb2f8ba185f27eff637f177ff868736228cd40ba2cd1c5",
+      "document_id": "3GPP TS 32.425",
+      "evidence_id": "S1",
+      "point_id": "9bd0f313-d992-52f1-84c1-8d8d4b833a61",
+      "rank": 1,
+      "score": 0.3770064,
+      "source_file": "3GPP TS 32.425 \u2014 LTE performance measurements.pdf",
+      "text": "A.9 Monitoring of RF performance\n\nRF Performance reflects the cell loading levels and abnormal conditions. In the Downlink, Power Resources are managed by the EUTRAN Cell(RAN). More Power Resources may help in increasing the Capacity of the System. Hence, there the power resources could be effectively used to optimize the Capacity of the System. Hence there is a need to keep monitoring the Power Resource Utilization in % and also in absolute terms. Monitoring of the quality of RF signal in the cell is useful for the purpose of NW planning and overall service quality assessment. Measurements of Channel Quality Indicator (CQI) reported by UEs is a useful metric reflecting RF signal quality and service quality. Timing advance measurements reflect the distance of the UE from the cell antenna. This information reflects the optimality of the cell antenna location with respect to the cell traffic and is useful in the NW planning process.\n\nETSI ETSI TS 132 425 V18.0.0 (2024-05)1043GPP TS 32.425 version 18.0.0 Release 18 Monitoring interference, both uplink and downlink, is an important aspect of monitoring RF performance. For this purpose, monitoring of UL interference power is useful. Interference signals in a number of different ways, including frequency, frequency band, direction of interfering signals, etc. can also be classified by System internal interference and External interference. By efficient frequency planning and careful Selection of base station locations, the impact of interference signal can be effectively controlled within an acceptable scope.uplink interference disturbs the base station receiver. Once the base station receiver is compromised, it leads to receiving code errors for the whole base station and the site\u2019s entire service area is degraded including its network and service. Of course, customer satisfaction is negatively impacted. So it is very useful to monitor uplink interference of communication system to do network optimization.",
+      "version": "18.0.0"
+    },
+    {
+      "chunk_id": "3GPP TS 38.331::240 ms and so on, while value min1 corresponds to 1 min, min6 corresponds to 6 min and so on.::1313",
+      "clause": "240 ms and so on, while value min1 corresponds to 1 min, min6 corresponds to 6 min and so on.",
+      "content_sha256": "c455f72c551b7ed7dbaac2fe3294f4e8c56453783bd7d1252419c03702c63ca4",
+      "document_id": "3GPP TS 38.331",
+      "evidence_id": "S2",
+      "point_id": "862ab4c1-c84f-5547-a41b-3e01f6bfb021",
+      "rank": 2,
+      "score": 0.36308616,
+      "source_file": "3GPP TS 38.331 \u2014 RRC protocol.pdf",
+      "text": "\u2013 RSRP-Range The IE RSRP-Range specifies the value range used in RSRP measurements and thresholds. For measurements, integer value for RSRP measurements is a ccording to Table 10.1.6.1-1 in TS 38.133 [14]. For thresholds, the actual value is (IE value \u2013 156) dBm, except for the IE value 127, in which c ase the actual value is infinity. RSRP-Range information element -- ASN1START -- TAG-RSRP-RANGE-START\n\nRSRP-Range ::=                      INTEGER(0..127)\n\n-- TAG-RSRP-RANGE-STOP -- ASN1STOP\n\n\u2013 RSRQ-Range The IE RSRQ-Range specifies the value range used in RSRQ measurements and thresholds. For measurements, integer value for RSRQ measurements is a ccording to Table 10.1.11.1-1 in TS 38.133 [14]. For thresholds, the actual value is (IE value \u2013 87) / 2 dB. RSRQ-Range information element -- ASN1START -- TAG-RSRQ-RANGE-START\n\nRSRQ-Range ::=                      INTEGER(0..127)\n\n-- TAG-RSRQ-RANGE-STOP -- ASN1STOP\n\n\u2013 RSSI-Range The IE RSSI-Range specifies the value range used in RSSI measurements and thresholds for NR operation with shared spectrum channel access. The i nteger value for RSSI measurements is according to Table 10.1.34.3-1 in TS 38.133 [14]. RSSI-Range information element -- ASN1START -- TAG-RSSI-RANGE-START\n\nRSSI-Range-r16 ::=                  INTEGER(0..76)\n\n-- TAG-RSSI-RANGE-STOP\n\nETSI ETSI TS 138 331 V18.1.0 (2024-05)10343GPP TS 38.331 version 18.1.0 Release 18 -- ASN1STOP\n\n\u2013 RxTxTimeDiff The IE RxTxTimeDiff contains the Rx-Tx time difference measurement at either the UE or the gNB. RxTxTimeDiff information element -- ASN1START -- TAG-RXTXTIMEDIFF-START\n\nRxTxTimeDiff-r17  ::= SEQUENCE { result-k5-r17         INTEGER (0..61565)                 OPTIONAL, -- Need N ... }\n\n-- TAG-RXTXTIMEDIFF-STOP -- ASN1STOP\n\nRxTxTimeDiff field descriptions result-k5 This field indicates the Rx-Tx time difference measurement, see TS 38.215 [9], clause 10.1.25.3.1 of TS 38.133 [14] for UE Rx-Tx time difference and clause 13.2.1 of TS",
+      "version": "18.1.0"
+    },
+    {
+      "chunk_id": "3GPP TS 28.552::A.77 Monitoring of SS-RSRQ::1195",
+      "clause": "A.77 Monitoring of SS-RSRQ",
+      "content_sha256": "e78041bc40b42569930863a9ad000d54e1dcf0fdf8c5b79565d01826f6030ff3",
+      "document_id": "3GPP TS 28.552",
+      "evidence_id": "S3",
+      "point_id": "0d9e8c18-21da-5e93-bd25-0c0bb239ff9c",
+      "rank": 3,
+      "score": 0.35752833,
+      "source_file": "3GPP TS 28.552 \u2014 5G performance measurements.pdf",
+      "text": "A.77 Monitoring of SS-RSRQ\n\nSS-RSRQ is used in 5G NR networks to determine the quality of the radio channel. RSRQ, unlike RSRP (wanted signal strength), also includes interference level due to the inclusion of RSSI in calculation. This measurement is usefule to eveluate the qulity of cell coverage through the SS-RSRQ distribution,especially to optimize cell selection and handover related parameters configration, mainly in border parts of cell.",
+      "version": "18.7.0"
+    },
+    {
+      "chunk_id": "3GPP TS 38.300::3.1 Abbreviations::11",
+      "clause": "3.1 Abbreviations",
+      "content_sha256": "257caf997d4a9cf6d14172512479b97b3ae455d996b11cc89bb8ae7ec21e92c1",
+      "document_id": "3GPP TS 38.300",
+      "evidence_id": "S4",
+      "point_id": "44ef956b-ea1c-50ec-a6be-6b24841f8f1d",
+      "rank": 4,
+      "score": 0.35717294,
+      "source_file": "3GPP TS 38.300 \u2014 NR overall description.pdf",
+      "text": "ETSI ETSI TS 138 300 V18.1.0 (2024-05)193GPP TS 38.300 version 18.1.0 Release 18 PUCCH Physical Uplink Control Channel PUSCH Physical Uplink Shared Channel PWS Public Warning System QAM Quadrature Amplitude Modulation QFI QoS Flow ID QMC QoE Measurement Collection QoE Quality of Experience QPSK Quadrature Phase Shift Keying RA Random Access RA-RNTI Random Access RNTI RACH Random Access Channel RANAC RAN-based Notification Area Code REG Resource Element Group RIM Remote Interference Management RLM Radio Link Monitoring RMSI Remaining Minimum SI RNA RAN-based Notification Area RNAU RAN-based Notification Area Update RNTI Radio Network Temporary Identifier RQA Reflective QoS Attribute RQoS Reflective Quality of Service RS Reference Signal RSRP Reference Signal Received Power RSRQ Reference Signal Received Quality RSSI Received Signal Strength Indicator RSTD Reference Signal Time Difference RTT Round Trip Time RVQoE RAN visible QoE SCS SubCarrier Spacing SD Slice Differentiator SDAP Service Data Adaptation Protocol SDT Small Data Transmission SD-RSRP Sidelink Discovery RSRP SFI-RNTI Slot Format Indication RNTI SHR Successful Handover Report SIB System Information Block SI-RNTI System Information RNTI SLA Service Level Agreement SL-PRS Sidelink Positioning Reference Signal SL-RSRP Sidelink RSRP SMC Security Mode Command SMF Session Management Function SMTC SS/PBCH block Measurement Timing Configuration S-NSSAI Single Network Slice Selection Assistance Information SNPN Stand-alone Non-Public Network SNPN ID Stand-alone Non-Public Network Identity SPR Successful PSCell Addition/Change Report SPS Semi-Persistent Scheduling SR Scheduling Request SRAP Sidelink Relay Adaptation Protocol SRS Sounding Reference Signal SRVCC Single Radio Voice Call Continuity SS Synchronization Signal SSB SS/PBCH block SSS Secondary Synchronisation Signal SSSG Search Space Set Group SST Slice/Service Type SU-MIMO Single User MIMO SUL Supplementary Uplink TA Timing Advance TB Transport Block TCE Trace Collection Entity\n\nETSI ETSI TS 138 300 V18.1.0 (2024-05)203GPP TS 38.300 version 18.1.0 Release 18 TNL Transport Network Layer TPC Transmit Power Control TRP Transmit/Receive Point TRS Tracking Reference Signal TSS Timing Synchronization Status U2N UE-to-Network U2U UE-to-UE UAV Uncrewed Aerial Vehicle UCI Uplink Control Information UDC Uplink Data Compression UDM Unified Data Management UE-Slice-MBR UE Slice Maximum Bit Rate UL-AoA Uplink Angles of Arrival UL-RTOA Uplink Relative Time of Arrival UL-SCH Uplink Shared Channel UPF User Plane Function URLLC Ultra-Reliable and Low Latency Communications VR Virtual Reality V2X Vehicle-to-Everything Xn-C Xn-Control plane Xn-U Xn-User plane XnAP Xn Application Protocol XR eXtended Reality",
+      "version": "18.1.0"
+    },
+    {
+      "chunk_id": "3GPP TS 28.552::A.78 Monitoring of SS-SINR::1196",
+      "clause": "A.78 Monitoring of SS-SINR",
+      "content_sha256": "d897b011d51a449b12b04e140ce4f6e89486d14283cc5c0b6c893870be269b63",
+      "document_id": "3GPP TS 28.552",
+      "evidence_id": "S5",
+      "point_id": "37d866c8-0d6a-5dd3-bf73-4a3bbd59ecc0",
+      "rank": 5,
+      "score": 0.35711113,
+      "source_file": "3GPP TS 28.552 \u2014 5G performance measurements.pdf",
+      "text": "A.78 Monitoring of SS-SINR\n\nSS-SINR is the ratio of the received signal level and the sum of interference and noise, which is used in 5G NR networks to determine the quality of the radio channel. This measurement is useful to eveluate the QoS of Synchronization Signal through the SS-SINR distribution for each cell. It is helpful to troubleshooting weak coverage cell or low NR access rate cell according to the ratio of SS-SINR bins that is below predefined threshold and all of the SS-SINR bins.",
+      "version": "18.7.0"
+    },
+    {
+      "chunk_id": "3GPP TS 38.331::6.3.3 UE capability information elements::1417",
+      "clause": "6.3.3 UE capability information elements",
+      "content_sha256": "aae480334ac3b6521f30a44972826de7c44595782efb9e50950ad8fcf5778fb8",
+      "document_id": "3GPP TS 38.331",
+      "evidence_id": "S6",
+      "point_id": "133d77f6-4627-511e-b58a-01caafd08cf6",
+      "rank": 6,
+      "score": 0.3545053,
+      "source_file": "3GPP TS 38.331 \u2014 RRC protocol.pdf",
+      "text": "ETSI ETSI TS 138 331 V18.1.0 (2024-05)11663GPP TS 38.331 version 18.1.0 Release 18 }                                                                               OPTIONAL, -- R1 18-5 cross-carrier scheduling with different SCS in DL CA crossCarrierSchedulingDL-DiffSCS-r16              ENUMERATED {low-to-high, high-to-low, both} OPTIONAL, -- R1 18-5a Default QCL assumption for cross-carrier scheduling crossCarrierSchedulingDefaultQCL-r16              ENUMERATED {diff-only, both}  OPTIONAL, -- R1 18-5b cross-carrier scheduling with different SCS in UL CA crossCarrierSchedulingUL-DiffSCS-r16              ENUMERATED {low-to-high, high-to-low, both} OPTIONAL, -- R1 13.19a Simultaneous positioning SRS and MIMO SRS transmission for a given BC simul-SRS-MIMO-Trans-BC-r16                       ENUMERATED {n2}               OPTIONAL, -- R1 16-3a, 16-3a-1, 16-3b, 16-3b-1: New Individual Codebook codebookParametersAdditionPerBC-r16               CodebookParametersAdditionPerBC-r16         OPTIONAL, -- R1 16-8: Mixed codebook codebookComboParametersAdditionPerBC-r16          CodebookComboParametersAdditionPerBC-r16    OPTIONAL }\n\nCA-ParametersNR-v1630 ::= SEQUENCE { -- R1 22-5b: Simultaneous transmission of SRS for antenna switching and SRS for CB/NCB /BM for inter-band UL CA -- R1 22-5d: Simultaneous transmission of SRS for antenna switching for inter-band UL CA simulTX-SRS-AntSwitchingInterBandUL-CA-r16        SimulSRS-ForAntennaSwitching-r16            OPTIONAL, -- R4 8-5: supported beam management type for inter-band CA beamManagementType-r16                            ENUMERATED {ibm, dummy}                       OPTIONAL, -- R4 7-3a: UL frequency separation class with aggregate BW and Gap BW intraBandFreqSeparationUL-AggBW-GapBW-r16         ENUMERATED {classI, classII, classIII}      OPTIONAL, -- RAN 89: Case B in case of Inter-band CA with non-aligned frame boundaries interCA-NonAlignedFrame-B-r16                     ENUMERATED {supported}                      OPTIONAL }\n\nCA-ParametersNR-v1640 ::= SEQUENCE { -- R4 7-5: Support of reporting UL Tx DC locations for uplink intra-band CA. uplinkTxDC-TwoCarrierReport-r16                               ENUMERATED {supported}          OPTIONAL, -- RAN 22-6: Support of up to 3 different numerologies in the same NR PUCCH group for NR part of EN-DC, NGEN-DC, NE-DC and NR-CA -- where UE is not configured with two NR PUCCH groups maxUpTo3Diff-NumerologiesConfigSinglePUCCH-grp-r16            PUCCH-Grp-CarrierTypes-r16      OPTIONAL, -- RAN 22-6a: Support of up to 4 different numerologies in the same NR PUCCH group for NR part of EN-DC, NGEN-DC, NE-DC and NR-CA -- where UE is not configured with two NR PUCCH groups maxUpTo4Diff-NumerologiesConfigSinglePUCCH-grp-r16            PUCCH-Grp-CarrierTypes-r16      OPTIONAL, -- RAN 22-7: Support two PUCCH groups for NR-CA with 3 or more bands with at least two carrier types twoPUCCH-Grp-ConfigurationsList-r16 SEQUENCE (SIZE (1..maxTwoPUCCH-Grp-ConfigList-r16)) OF TwoPUCCH-Grp-Configurations-r16 OPTIONAL, -- R1 22-7a: Different numerology across NR PUCCH groups diffNumerologyAcrossPUCCH-Group-CarrierTypes-r16              ENUMERATED {supported}          OPTIONAL, -- R1 22-7b: Different numerologies across NR carriers within the same NR PUCCH group, with PUCCH on a carrier of smaller SCS diffNumerologyWithinPUCCH-GroupSmallerSCS-CarrierTypes-r16    ENUMERATED {supported}          OPTIONAL, -- R1 22-7c: Different numerologies across NR carriers within the same NR PUCCH group, with PUCCH on a carrier of larger SCS diffNumerologyWithinPUCCH-GroupLargerSCS-CarrierTypes-r16     ENUMERATED {supported}          OPTIONAL, -- R1 11-2f: add the replicated FGs of 11-2a/c with restriction for non-aligned span case -- with DL CA with Rel-16 PDCCH monitoring capability on all the serving cells pdcch-MonitoringCA-NonAlignedSpan-r16                         INTEGER (2..16)                 OPTIONAL, -- R1 11-2g: add the replicated FGs of 11-2a/c with restriction for non-aligned span case pdcch-BlindDetectionCA-Mixed-NonAlignedSpan-r16               SEQUENCE { pdcch-BlindDetectionCA1-r16                                   INTEGER (1..15), pdcch-BlindDetectionCA2-r16                                   INTEGER (1..15) }                                                                                             OPTIONAL }",
+      "version": "18.1.0"
+    },
+    {
+      "chunk_id": "3GPP TS 38.331::3.2 Abbreviations::37",
+      "clause": "3.2 Abbreviations",
+      "content_sha256": "4950386efa6f715985531b70991f3a8fb7b920606690402cf026659791519dad",
+      "document_id": "3GPP TS 38.331",
+      "evidence_id": "S7",
+      "point_id": "c9b3c526-538b-5250-b61e-8b7d018460b2",
+      "rank": 7,
+      "score": 0.35334623,
+      "source_file": "3GPP TS 38.331 \u2014 RRC protocol.pdf",
+      "text": "3.2 Abbreviations\n\nFor the purposes of the present document, the abbreviations given in TR 21.905 [1] and the following apply. An abbreviation defined in the present document takes precedence over the definition of the same abbreviation, if any, in TR 21.905 [1]. 5GC 5G Core Network A2X Aircraft-to-Everything ACK Acknowledgement AM Acknowledged Mode ARQ Automatic Repeat Request AS Access Stratum ASN.1 Abstract Syntax Notation One ATG Air to Ground BAP Backhaul Adaptation Protocol BCD Binary Coded Decimal BFD Beam Failure Detection BH Backhaul BLER Block Error Rate BRID Broadcast Remote Identification BSR Buffer Status Report BWP Bandwidth Part CA Carrier Aggregation CAG Closed Access Group CAG-ID Closed Access Group Identifier CAPC Channel Access Priority Class CBR Channel Busy Ratio CCCH Common Control Channel CFR Common Frequency Resources CG Cell Group CHO Conditional Handover CLI Cross Link Interference CMAS Commercial Mobile Alert Service CP Control Plane CPA Conditional PSCell Addition CPAC Conditional PSCell Addition or Change CPC Conditional PSCell Change C-RNTI Cell RNTI CSI Channel State Information DAA Detect And Avoid DAPS Dual Active Protocol Stack DC Dual Connectivity DCCH Dedicated Control Channel DCI Downlink Control Information DCP DCI with CRC scrambled by PS-RNTI DFN Direct Frame Number DL Downlink DL-PRS Downlink Positioning Reference Signal DL-SCH Downlink Shared Channel DM-RS Demodulation Reference Signal DRB (user) Data Radio Bearer DRX Discontinuous Reception\n\nETSI ETSI TS 138 331 V18.1.0 (2024-05)353GPP TS 38.331 version 18.1.0 Release 18 DSR Delay Status Report DTCH Dedicated Traffic Channel DTX Discontinuous Transmission ECEF Earth-Centered, Earth-Fixed ECI Earth-Centered Inertial EN-DC E-UTRA NR Dual Connectivity with E-UTRA connected to EPC EPC Evolved Packet Core EPS Evolved Packet System ETWS Earthquake and Tsunami Warning System E-UTRA Evolved Universal Terrestrial Radio Access E-UTRA/5GC E-UTRA connected to 5GC E-UTRA/EPC E-UTRA connected to EPC E-UTRAN Evolved Universal Terrestrial Radio Access Network FDD Frequency Division Duplex FFS For Further Study G-CS-RNTI Group Configured Scheduling RNTI GERAN GSM/EDGE Radio Access Network GIN Group ID for Network selection GNSS Global Navigation Satellite System G-RNTI Group RNTI GSM Global System for Mobile Communications HARQ Hybrid Automatic Repeat Request HRNN Human Readable Network Name HSDN High Speed Dedicated Network H-SFN Hyper SFN HST High Speed Train IAB Integrated Access and Backhaul IAB-DU IAB-node DU IAB-MT IAB Mobile Termination IDC In-Device Coexistence IE Information element IMSI International Mobile Subscriber Identity kB Kilobyte (1000 bytes) L1 Layer 1 L2 Layer 2 L3 Layer 3 LBT Listen Before Talk LEO Low Earth Orbit LTM L1/L2 Triggered Mobility MAC Medium Access Control MBS Multicast/Broadcast Service MBS FSAI MBS Frequency Selection Area Identity MCCH MBS Control Channel MCG Master Cell Group MDT Minimization of Drive Tests MIB Master Information Block MO-SDT Mobile Originated SDT MPE Maximum Permissible Exposure MP Multi-path MRB MBS Radio Bearer MR-DC Multi-Radio Dual Connectivity MTCH MBS Traffic Channel MT-SDT Mobile Terminated SDT MTSI Multimedia Telephony Service for IMS MUSIM Multi-Universal Subscriber Identity Module N3C Non-3GPP Connection N/A Not Applicable NCR Network-Controlled Repeater NCR-Fwd NCR Forwarding NCR-MT NCR Mobile Termination NE-DC NR E-UTRA Dual Connectivity NES Network Energy Savings",
+      "version": "18.1.0"
+    },
+    {
+      "chunk_id": "O-RAN.WG3.TS.E2SM-KPM::preamble::17",
+      "clause": "preamble",
+      "content_sha256": "93c3a3776af84e23e36447436b7b08f41e58600a9ec9a43f25d2445269d3d7dd",
+      "document_id": "O-RAN.WG3.TS.E2SM-KPM",
+      "evidence_id": "S8",
+      "point_id": "cc259f3d-641c-5521-a434-756f8fbe49c4",
+      "rank": 8,
+      "score": 0.35299754,
+      "source_file": "O-RAN.WG3.TS.E2SM-KPM-R005-v08.00.docx",
+      "text": "d) Measurement Result\n\nEach measurement is an integer value representing the loss rate multiplied by 1E6 of each UE within the range of the bin. If the optional QoS and S-NSSAI level measurement are performed, the measurements are equal to the number of mapped 5QIs and the number of supported S-NSSAIs.\n\ne) Measurement Type\n\nThe measurement name has the form DRB.PacketLossRateULDist and optionally DRB.PacketLossRateULDist.QOS where QOS identifies the target quality of service class, and DRB. PacketLossRateULDist.SNSSAI where SNSSAI identifies the S-NSSAI.\n\nf) Measurement Object Class\n\nGNBCUUPFunction.\n\nNRCellCU.\n\ng) Switching Technology\n\nValid for packet switched traffic.\n\nh) Generation\n\n5GS.\n\ni) Purpose\n\nOne usage of this measurement is for performance assurance within integrity area (user plane connection quality).\n\n7.10.7DL Synchronization Signal based Reference Signal Received Power (SS-RSRP)\n\nMeasurement Name\n\nDL Synchronization Signal based Reference Signal Received Power (SS-RSRP)\n\na) Description\n\nThis measurement provides the average of the DL SS-RSRP (see TS 38.215 [16]) values reported from UEs in the cell when SS-RSRP is used for L1-RSRP as configured by reporting configurations as defined in TS 38.214 [18], in case the L1-RSRP report function is enabled. Separate counters are maintained for each SSB in the cell.\n\nb) Collection Method\n\nDER (N=1)\n\nc) Condition\n\nThis measurement is obtained by taking the average of the reported DL SS-RSRP values (i.e. between RSRP_0 and RSRP_126, see Table 10.1.6.1-1 in TS 38.133 [17]) from UEs in the cell per SSB during a granularity period.\n\nd) Measurement Result\n\nEach counter is an real value representing the average of the reported DL SS-RSRP values (i.e. between RSRP_0 and RSRP_126, see Table 10.1.6.1-1 in TS 38.133 [17]) for each SSB. The number of measurements is equal to the number of SSB beams defined in the cell.\n\ne) Measurement Type\n\nThe measurement name has the form L1M.DL-SS-RSRP.SSB, where SSB represents the counter associated with SSB.\n\nf) Measurement Object Class\n\nNRCellDU\n\ng) Switching Technology\n\nValid for packet switched traffic\n\nh) Generation\n\n5GS\n\ni) Purpose\n\nOne usage of this measurement is for mMIMO Non-GoB optimization in [21].\n\n7.10.8DL Synchronization Signal based Signal to Noise and Interference Ratio (SS-SINR)\n\nMeasurement Name\n\nDL Synchronization Signal based Signal to Noise and Interference Ratio (SS-SINR)\n\na) Description\n\nThis measurement provides the average of the DL SS-SINR (see TS 38.215 [16]) values reported from UEs in the cell when SS-SINR is used for L1-SINR as configured by reporting configurations as defined in TS 38.214 [18], in case the L1-SINR report function is enabled. Separate counters are maintained for each SSB in the cell.\n\nb) Collection Method\n\nDER (N=1)\n\nc) Condition\n\nThis measurement is obtained by taking the average of the reported DL SS-SINR values (i.e. between SINR_0 and SINR_127, see Table 10.1.16.1-1 in TS 38.133 [17]) from UEs in the cell per SSB during a granularity period.\n\nd) Measurement Result\n\nEach counter is an real value representing the average of the reported DL SS-SINR values (i.e. between SINR_0 and SINR_127, see Table 10.1.16.1-1 in TS 38.133 [17]) for each SSB. The number of measurements is equal to the number of SSB beams defined in the cell.\n\ne) Measurement Type",
+      "version": "08.00"
+    }
+  ],
+  "query": "In a 12.8-second KPI window from a single 5G NR cell, a change starts about 6.7 s in: uplink SNR went from about 21.4 to about 6.4; RSRP went from about -87.8 to about -98.1; uplink BLER went from about 0.087 to about 0.189. What is the most likely root cause, and which specification clauses support that explanation?\nDetector prediction (diagnosis): Co-Channel Interference (Severe)",
+  "query_inputs": {
+    "detector_prediction": {
+      "model_run_id": "detection-then-category-v1:xgboost/detection/config-3-seed-42@b4ad3cbd9eb8+random_forest/category/config-1-seed-42@051cf21f78cb",
+      "status": "ok",
+      "used": true
+    },
+    "kpi_evidence_ids": [],
+    "kpi_state": "included",
+    "template_version": "rca-query-v2",
+    "text_evidence_ids": [],
+    "text_state": "missing"
+  },
+  "reason": null,
+  "snapshot_id": "957860781ce9abd15e9c8a002508728d908aacc9180850db89cf768a1f2c1e22",
+  "stage": null,
+  "state": "completed",
+  "timing": {
+    "mode": "live",
+    "retrieval_seconds": 0.9573036250076257
+  },
+  "version": "rca-retrieval-snapshot-v1"
+}

@@ -1,0 +1,85 @@
+{
+  "acceptable_conclusions": [
+    "Radio-quality degradation with an unresolved cause.",
+    "Interference or received-power loss remains possible; the cause and severity are unresolved."
+  ],
+  "expected_citations": [
+    {
+      "explanation": "Defines an uplink transport-block error count. It does not define the exact dataset BLER ratio or its cause.",
+      "role": "definition",
+      "section": "5.1.1.7.7 Error number of UL initial TBs",
+      "spec_id": "3GPP TS 28.552"
+    },
+    {
+      "explanation": "States the causal chain: uplink interference disturbs the base-station receiver and leads to receive errors and degraded service (informative annex, LTE PM spec).",
+      "role": "mechanism",
+      "section": "A.9 Monitoring of RF performance",
+      "spec_id": "3GPP TS 32.425"
+    },
+    {
+      "explanation": "Links the transport-block error rate to MCS selection and user throughput, explaining why higher BLER coincides with lower MCS or throughput (informative annex).",
+      "role": "mechanism",
+      "section": "A.18 Monitor of BLER performance",
+      "spec_id": "3GPP TS 28.552"
+    }
+  ],
+  "expected_conclusion": "The measurements show lower UL_SNR and RSRP. They cannot distinguish interference from a loss of received power. The available LTE mechanism provides only partial support for an interference hypothesis. Observed values: UL_SNR 21.37 -> 6.422; RSRP -87.81 -> -98.11; UL_BLER 0.08657 -> 0.1892.",
+  "id": "rca_001",
+  "inputs": "kpi_only",
+  "kpi_evidence": [
+    {
+      "baseline": {
+        "end": "2026-09-02 00:08:51.400",
+        "start": "2026-09-02 00:08:44.800"
+      },
+      "baseline_value": 21.37,
+      "channel": "UL_SNR",
+      "comparison": {
+        "end": "2026-09-02 00:08:57.500",
+        "start": "2026-09-02 00:08:51.500"
+      },
+      "comparison_value": 6.422,
+      "direction": "decrease",
+      "unit": null
+    },
+    {
+      "baseline": {
+        "end": "2026-09-02 00:08:51.400",
+        "start": "2026-09-02 00:08:44.800"
+      },
+      "baseline_value": -87.81,
+      "channel": "RSRP",
+      "comparison": {
+        "end": "2026-09-02 00:08:57.500",
+        "start": "2026-09-02 00:08:51.500"
+      },
+      "comparison_value": -98.11,
+      "direction": "decrease",
+      "unit": null
+    },
+    {
+      "baseline": {
+        "end": "2026-09-02 00:08:51.400",
+        "start": "2026-09-02 00:08:44.800"
+      },
+      "baseline_value": 0.08657,
+      "channel": "UL_BLER",
+      "comparison": {
+        "end": "2026-09-02 00:08:57.500",
+        "start": "2026-09-02 00:08:51.500"
+      },
+      "comparison_value": 0.1892,
+      "direction": "increase",
+      "unit": null
+    }
+  ],
+  "origin": "synthetic",
+  "question": "In a 12.8-second KPI window from a single 5G NR cell, a change starts about 6.7 s in: uplink SNR went from about 21.4 to about 6.4; RSRP went from about -87.8 to about -98.1; uplink BLER went from about 0.087 to about 0.189. What is the most likely root cause, and which specification clauses support that explanation?",
+  "scenario_id": "telecomts-61a3b56949b3d19375eb5d474a8728cc3640aa3e4c32f05bf5fa813ec7bc1af9",
+  "source_labels": {
+    "fault_label": "abnormal",
+    "rca_label": "Co-Channel Interference (Severe)"
+  },
+  "type": "rca",
+  "uncertainty": "Synthetic injection (TelecomTS label is a dataset claim, not an observed cause). RSRP also falls, which interference alone does not explain, so a received-power loss is an equally consistent reading; the corpus has no mechanism clause for that alternative. The only mechanism text is an informative annex of the LTE PM spec (32.425 A.9): the corpus contains no NR-specific clause that links interference to uplink SNR, no uplink SINR counter, and nothing that separates mild from severe interference. Channels with a large relative move that is not significant at 2x baseline std: PRB_Utilization_DL 6.6 -> 2.2, PRB_Utilization_UL 3.5 -> 0.630, DL_NumberOfPackets 49.6 -> 2.4, UL_NumberOfPackets 54.6 -> 1.6. No supplied clause directly defines the dataset UL_SNR channel or establishes an NR-specific cause. Downlink SS-SINR clause A.78 is excluded from the required citations. The evidence does not establish co-channel interference or its severity. Source KPI units remain unverified. Selection thresholds are study rules, not specification requirements. Source labels are preserved as dataset claims. Human citation review is complete. The project owner waived the recording-family requirement; independence remains unverified."
+}

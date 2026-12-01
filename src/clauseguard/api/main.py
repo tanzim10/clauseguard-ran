@@ -2,7 +2,7 @@
 
 from fastapi import FastAPI
 
-from clauseguard.api.routes import evaluate, health, query, rca, search
+from clauseguard.api.routes import evaluate, health, query, rca, scenarios, search
 from clauseguard.config import get_settings
 from clauseguard.logging import setup_logging
 
@@ -18,6 +18,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(search.router)
     app.include_router(query.router)
+    app.include_router(scenarios.router)
     app.include_router(rca.router)
     app.include_router(evaluate.router)
     return app

@@ -34,6 +34,7 @@ remains outside its scope.
 - [Task 4.9 — Cited SLM training examples](#task-49--cited-slm-training-examples--2026-11-25)
 - [Task 4.10 — QLoRA adapter for the local SLM](#task-410--qlora-adapter-for-the-local-slm--2026-11-27)
 - [Task 4.11 — Final RCA comparison and error analysis](#task-411--final-rca-comparison-and-error-analysis--2026-11-30)
+- [Task 5.1 — Serve a reviewed incident through FastAPI](#task-51--serve-a-reviewed-incident-through-fastapi--2026-11-30)
 - [Adding a New Phase](#adding-a-new-phase)
 
 ## Phase 1 — Corpus Manifest Validation
@@ -2249,6 +2250,41 @@ In simple words: the **reference** large model leads on reviewed quality when ru
 - **No incident-text arm** until golden data includes approved independent text.
 - **Model:** issue #76 names Qwen3-8B; the local runs use Qwen3.5-4B as in Task 4.10.
 
+
+
+
+## Task 5.1 — Serve a reviewed incident through FastAPI — 2026-11-30
+
+**Focus:** [Issue #80](https://github.com/tanzim10/clauseguard-ran/issues/80) — expose the reviewed `rca_001` incident through FastAPI and a shared loader used by the CLI.
+
+**Status:** Replay and KPI summary work without GPU or API keys. `live_slm` returns 503 pending adapter configuration. Sealed Task 4.11 JSON for `POST /evaluate` is not bundled yet.
+
+**PR:** [#87](https://github.com/tanzim10/clauseguard-ran/pull/87)
+
+### Delivered
+
+In simple words: operators can list scenarios, read the KPI summary and frozen detector hint, run cited RCA in replay or hosted live mode, and open exact citation passages. The same `rca/cases.py` loader backs `cli/run_scenario` and the API.
+
+- `GET /scenarios`, `GET /scenarios/{id}/kpi-summary`, `POST /rca`, `GET /citations/{run_id}/{evidence_id}`, `GET /ready`.
+- `POST /evaluate` reads a sealed comparison report when `data/eval/task-4.11-v7/` exists; otherwise 404.
+- Tracked demo bundle `data/scenarios/rca_001/` (packet, audits, retrieval snapshot, LLM/SLM replay recordings).
+
+### Technical implementation
+
+- **Shared loader** (`rca/cases.py`): registry, frozen detector on the packet, replay recordings matched by prompt hash.
+- **Run modes:** `replay` (no network), `live_llm` (hosted), `live_slm` (503 until configured).
+- **Retrieval:** defaults to saved snapshot; live re-query deferred when embedding endpoint is unavailable.
+- **Docker:** API healthcheck probes `/ready`.
+
+### Verification
+
+- `uv run pytest tests/test_api_rca.py tests/test_rca_cases.py tests/test_cli_run_scenario.py`: 28 passed.
+
+### Limits and follow-ups
+
+- **`live_slm`:** needs GPU and `RCA_LIVE_SLM_ADAPTER_PATH`.
+- **Embedding model EOL:** `nemotron-3-embed-1b` retirement breaks live `/search`, `/query`, and `retrieval=live` until replaced; replay unaffected.
+- **Sealed `/evaluate` artifacts** and Task 5.2 MCP packaging are follow-ups (#81).
 
 ## Adding a New Phase
 

@@ -2259,7 +2259,7 @@ In simple words: the **reference** large model leads on reviewed quality when ru
 
 **Status:** Replay and KPI summary work without GPU or API keys. `live_slm` returns 503 pending adapter configuration. Sealed Task 4.11 JSON for `POST /evaluate` is not bundled yet.
 
-**PR:** TBD
+**PR:** [#87](https://github.com/tanzim10/clauseguard-ran/pull/87)
 
 ### Delivered
 

@@ -35,6 +35,7 @@ remains outside its scope.
 - [Task 4.10 — QLoRA adapter for the local SLM](#task-410--qlora-adapter-for-the-local-slm--2026-11-27)
 - [Task 4.11 — Final RCA comparison and error analysis](#task-411--final-rca-comparison-and-error-analysis--2026-11-30)
 - [Task 5.1 — Serve a reviewed incident through FastAPI](#task-51--serve-a-reviewed-incident-through-fastapi--2026-11-30)
+- [Task 5.2 — Package the three MCP tools](#task-52--package-the-three-mcp-tools--2026-12-01)
 - [Adding a New Phase](#adding-a-new-phase)
 
 ## Phase 1 — Corpus Manifest Validation
@@ -2284,7 +2285,40 @@ In simple words: operators can list scenarios, read the KPI summary and frozen d
 
 - **`live_slm`:** needs GPU and `RCA_LIVE_SLM_ADAPTER_PATH`.
 - **Embedding model EOL:** `nemotron-3-embed-1b` retirement breaks live `/search`, `/query`, and `retrieval=live` until replaced; replay unaffected.
-- **Sealed `/evaluate` artifacts** and Task 5.2 MCP packaging are follow-ups (#81).
+- **Sealed `/evaluate` artifacts** remain optional; Task 5.2 MCP packaging is [#81](https://github.com/tanzim10/clauseguard-ran/issues/81).
+
+
+
+## Task 5.2 — Package the three MCP tools — 2026-12-01
+
+**Focus:** [Issue #81](https://github.com/tanzim10/clauseguard-ran/issues/81) — FastMCP connector with three tools that call the Task 5.1 FastAPI service over HTTP.
+
+**Status:** Stdio connector and in-process tests work without extra services beyond the API. Live search still follows API limits (Qdrant / embedding availability).
+
+**PR:** TBD
+
+### Delivered
+
+In simple words: a provider MCP host can start `clauseguard-mcp`, discover `summarize_kpi_window`, `run_rca`, and `search_o_ran_specs`, and get the same JSON the API returns. Logs and HTTP timing go to stderr.
+
+- `CLAUSEGUARD_API_URL`, `CLAUSEGUARD_TIMEOUT`, optional `CLAUSEGUARD_API_TOKEN`.
+- Sample Claude Desktop config under `src/clauseguard/mcp/examples/`.
+
+### Technical implementation
+
+- **No duplicated RCA logic:** `call_api` uses httpx against Task 5.1 routes only.
+- **Transport:** `mcp.run()` on stdio; `ToolError` wraps HTTP failures.
+- **Packaging:** optional `mcp` extra; `clauseguard-mcp` console script.
+
+### Verification
+
+- `uv sync --extra dev --extra mcp` then `uv run pytest tests/test_mcp_server.py`.
+- Task 5.1 API tests remain the contract for underlying behavior.
+
+### Limits and follow-ups
+
+- Connector requires a reachable API (local, Docker, or gateway).
+- Task 5.3 Streamlit demo ([#82](https://github.com/tanzim10/clauseguard-ran/issues/82)) is the next build step.
 
 ## Adding a New Phase
 

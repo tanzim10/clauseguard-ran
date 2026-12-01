@@ -1,6 +1,6 @@
 """API request and response schemas."""
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -139,7 +139,9 @@ class RcaModelOutput(BaseModel):
 
 
 class EvaluateRequest(BaseModel):
-    golden_path: str | None = None
+    model_config = ConfigDict(extra="forbid")
+
+    standard: Literal["strict", "lenient"] = "strict"
 
 
 class HealthResponse(BaseModel):
@@ -151,3 +153,136 @@ class StubResponse(BaseModel):
     status: str = "not_implemented"
     detail: str = ""
     week: str = ""
+
+
+# --- Task 5: reviewed-incident demo -----------------------------------------------------------
+
+class ScenarioSummary(BaseModel):
+    """One row of ``GET /scenarios``: a caller-facing incident id and its description."""
+
+    scenario_id: str
+    golden_id: str
+    description: str = ""
+
+
+class KpiChannelSummary(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    evidence_id: str
+    channel: str
+    statistic: Literal["mean", "minimum", "maximum", "median", "standard_deviation", "scalar"]
+    value: float
+    unit: str | None = None
+    baseline_evidence_id: str | None = None
+
+
+class DetectorSummary(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["ok", "invalid", "error", "absent"]
+    predicted_label: str | None = None
+    model_run_id: str | None = None
+    source_modalities: list[Literal["kpi", "text"]] = Field(default_factory=list)
+
+
+class KpiSummaryResponse(BaseModel):
+    """``GET /scenarios/{id}/kpi-summary``: what the KPI time-series detector saw."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    scenario_id: str
+    question: str
+    kpi_state: Literal["included", "missing", "omitted_by_configuration"]
+    channels: list[KpiChannelSummary]
+    detector: DetectorSummary | None
+    live_detector: DetectorSummary | None = None
+    live_detector_agrees: bool | None = None
+
+
+RcaMode = Literal["replay", "live_llm", "live_slm"]
+RcaGenerator = Literal["llm", "slm"]
+RcaRetrieval = Literal["snapshot", "live"]
+
+
+class RcaRunRequest(BaseModel):
+    """``POST /rca``. Replay is the default: no API key or GPU needed, evidence checks still run."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    scenario_id: str = Field(min_length=1)
+    mode: RcaMode = "replay"
+    generator: RcaGenerator = "llm"
+    retrieval: RcaRetrieval = "snapshot"
+    # The saved question and retrieval depth are fixed for a reviewed case; a caller may only
+    # resend the same values, never override them (Task 5.1 "Design Decisions").
+    question: str | None = None
+    top_k: int | None = Field(default=None, ge=1, le=50)
+
+
+class RetrievalComparison(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    live_passage_count: int
+    snapshot_passage_count: int
+    shared_chunk_ids: int
+
+
+class RcaRunResponse(BaseModel):
+    """``POST /rca`` result: the cited RCA output plus enough provenance to show it is trustworthy."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    run_id: str
+    scenario_id: str
+    mode: RcaMode
+    generator_kind: Literal["replay", "live"]
+    served_model: str | None = None
+    execution_status: Literal["complete", "incomplete", "failed"]
+    execution_stage: str | None = None
+    execution_reason: str | None = None
+    result: RcaModelOutput | None = None
+    explanation: str | None = None
+    detector_prediction: DetectorSummary | None = None
+    citations: list[str] = Field(default_factory=list)
+    structural_checks: list[str] = Field(default_factory=list)
+    retrieval_comparison: RetrievalComparison | None = None
+    timings: dict[str, float | None] = Field(default_factory=dict)
+    usage: dict[str, Any] | None = None
+    replay_source: dict[str, Any] | None = None
+
+
+class CitationResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    run_id: str
+    evidence_id: str
+    document_id: str
+    clause: str
+    version: str
+    text: str
+
+
+class ReadyResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ready: bool
+    scenarios: list[str] = Field(default_factory=list)
+    qdrant: str = "unknown"
+    available_modes: list[RcaMode] = Field(default_factory=list)
+    reasons: list[str] = Field(default_factory=list)
+
+
+class EvaluateSummary(BaseModel):
+    """``POST /evaluate``: the frozen Task 4.11 metrics for the 12 reviewed golden cases.
+
+    Served from the sealed v7 report produced by ``cli.report_rca`` -- no score is recomputed here.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    standard: Literal["strict", "lenient"]
+    evaluation_status: str
+    configurations: dict[str, Any]
+    retrieval: dict[str, Any]
+    output_review: dict[str, Any] | None = None
+    human_review_status: str | None = None

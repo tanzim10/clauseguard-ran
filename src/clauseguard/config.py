@@ -62,6 +62,13 @@ class Settings(BaseSettings):
     local_llm_base_model: str = "meta-llama/Llama-3.1-8B-Instruct"
     lora_adapter_path: str = "./models/lora-rca-v1"
 
+    # Task 5: reviewed-incident demo. ``rca_live_slm_adapter_path`` empty means live_slm is
+    # unavailable (no GPU configured) and /rca marks that mode "pending" instead of failing.
+    scenarios_dir: str = "./data/scenarios"
+    rca_live_llm_model_id: str = "nvidia/nemotron-3-ultra-550b-a55b"
+    rca_live_slm_base_model: str = "Qwen/Qwen3.5-4B"
+    rca_live_slm_adapter_path: str = ""
+
 
 def nvidia_api_keys(settings: Settings) -> list[str]:
     """Primary key first, then fallback keys; blanks and duplicates dropped."""

@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "clauseguardran": {
+      "command": "clauseguard-mcp",
+      "args": [],
+      "env": {
+        "CLAUSEGUARD_API_URL": "http://localhost:8000",
+        "CLAUSEGUARD_TIMEOUT": "60"
+      }
+    }
+  }
+}

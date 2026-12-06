@@ -60,6 +60,14 @@ dev = [
   "pytest-asyncio>=0.24.0",
   "ruff>=0.8.0",
 ]
+# Task 5.2: MCP connector (FastMCP ships inside the official SDK).
+mcp = [
+  "mcp>=1.2.0",
+]
+
+[project.scripts]
+clauseguard-api = "clauseguard.api.main:run"
+clauseguard-mcp = "clauseguard.mcp.server:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

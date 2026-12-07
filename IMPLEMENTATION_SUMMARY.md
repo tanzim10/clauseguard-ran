@@ -41,6 +41,8 @@ remains outside its scope.
 
 ## Hybrid specification retrieval — 2026-12-07
 
+**PR:** https://github.com/tanzim10/clauseguard-ran/pull/89
+
 ### Delivered
 
 The search service can retrieve specification passages with dense search, BM25, or both.

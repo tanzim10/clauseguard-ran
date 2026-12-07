@@ -2381,7 +2381,9 @@ every call.
 ### Out of scope and follow-ups
 - `live_slm` (QLoRA) is not offered in the UI: no adapter or GPU is configured.
 - Search was not run against live Qdrant here (Qdrant was unreachable). The error state was checked instead.
-- Full demo run and results report. PR link to add when the PR opens.
+- Full demo run and results report.
+
+PR: https://github.com/tanzim10/clauseguard-ran/pull/90
 
 ## Adding a New Phase
 

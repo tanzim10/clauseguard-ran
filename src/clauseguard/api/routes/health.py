@@ -6,6 +6,7 @@ import httpx
 from fastapi import APIRouter, Response
 
 from clauseguard.api.schemas import HealthResponse, ReadyResponse
+from clauseguard.api.search_service import SearchConfigurationError, SearchService
 from clauseguard.config import get_settings
 from clauseguard.rca.cases import list_scenarios
 
@@ -21,7 +22,7 @@ async def health() -> HealthResponse:
         async with httpx.AsyncClient(timeout=2.0) as client:
             resp = await client.get(f"{settings.qdrant_url.rstrip('/')}/readyz")
             qdrant_status = "ok" if resp.status_code == 200 else f"status_{resp.status_code}"
-    except Exception:
+    except httpx.HTTPError:
         qdrant_status = "unreachable"
     return HealthResponse(status="ok", qdrant=qdrant_status)
 
@@ -34,16 +35,26 @@ async def ready(response: Response) -> ReadyResponse:
 
     try:
         scenarios = [entry.golden_id for entry in list_scenarios()]
-    except Exception as exc:
+    except (OSError, ValueError, KeyError) as exc:
         scenarios = []
         reasons.append(f"no scenario data: {exc}")
 
     qdrant_status = "unreachable"
+    retrieval_ready = False
     try:
-        async with httpx.AsyncClient(timeout=2.0) as client:
-            resp = await client.get(f"{settings.qdrant_url.rstrip('/')}/collections/{settings.qdrant_collection}")
-            qdrant_status = "ok" if resp.status_code == 200 else f"status_{resp.status_code}"
-    except Exception as exc:
+        retrieval = SearchService(settings=settings).provenance(settings.retrieval_top_k)
+        if retrieval["mode"] == "bm25":
+            qdrant_status = "not_required"
+            retrieval_ready = True
+        else:
+            async with httpx.AsyncClient(timeout=2.0) as client:
+                url = settings.qdrant_url.rstrip("/")
+                resp = await client.get(f"{url}/collections/{retrieval['collection']}")
+                qdrant_status = "ok" if resp.status_code == 200 else f"status_{resp.status_code}"
+                retrieval_ready = qdrant_status == "ok"
+    except SearchConfigurationError as exc:
+        reasons.append(str(exc))
+    except httpx.HTTPError as exc:
         reasons.append(f"qdrant unreachable: {exc}")
 
     modes: list[str] = []
@@ -58,7 +69,7 @@ async def ready(response: Response) -> ReadyResponse:
     else:
         reasons.append("live_slm pending: no RCA_LIVE_SLM_ADAPTER_PATH (needs a GPU)")
 
-    ok = bool(scenarios) and qdrant_status == "ok"
+    ok = bool(scenarios) and retrieval_ready
     if not ok:
         response.status_code = 503
     return ReadyResponse(ready=ok, scenarios=scenarios, qdrant=qdrant_status,

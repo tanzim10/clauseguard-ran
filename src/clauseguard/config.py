@@ -56,6 +56,9 @@ class Settings(BaseSettings):
     chunk_size_tokens: int = 512
     chunker_version: Literal["v1", "v2"] = "v2"
     retrieval_top_k: int = 8
+    retrieval_mode: Literal["dense", "bm25", "hybrid"] = "dense"
+    retrieval_release_manifest: str = ""
+    retrieval_candidate_floor: int = Field(default=30, ge=1)
     raw_corpus_dir: str = "./data/corpus/raw"
     parsed_corpus_dir: str = "./data/corpus/parsed"
 

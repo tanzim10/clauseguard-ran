@@ -14,6 +14,7 @@ from clauseguard.config import Settings, get_settings
 from clauseguard.corpus.chunker import chunk_document
 from clauseguard.corpus.manifest import load_manifest
 from clauseguard.retrieval.embeddings import embed_texts
+from clauseguard.retrieval.index_release import digest, file_digest, publish_release
 from clauseguard.retrieval.qdrant_store import ensure_collection, upsert_chunks
 
 
@@ -24,6 +25,7 @@ class IndexSummary:
     documents: int
     chunks: int
     rejected_chunk_ids: tuple[str, ...] = field(default_factory=tuple)
+    release_manifest: Path | None = None
 
 _TRANSIENT_ATTEMPTS = 5
 _TRANSIENT_WAIT_SECONDS = 20.0
@@ -88,6 +90,7 @@ def index_corpus(
     parsed_dir: Path | str | None = None,
     collection: str | None = None,
     settings: Settings | None = None,
+    release_dir: Path | str | None = None,
     embedding_client: Any | None = None,
     qdrant_client: Any | None = None,
 ) -> IndexSummary:
@@ -123,6 +126,21 @@ def index_corpus(
             )
         )
 
+    corpus_sha256 = ""
+    documents = {}
+    if release_dir is not None:
+        ids = {chunk["id"] for chunk in chunks}
+        if not ids or len(ids) != len(chunks):
+            raise ValueError("a release requires a nonempty corpus with unique chunk IDs")
+        for row in rows:
+            document = {key: row[key] for key in ("version", "sha256", "filename")}
+            if documents.setdefault(row["spec_id"], document) != document:
+                raise ValueError(f"conflicting corpus entries for {row['spec_id']}")
+        corpus_sha256 = digest({
+            "manifest": file_digest(manifest),
+            "chunks": chunks,
+        })
+
     chunks, embeddings, rejected = embed_screened(
         chunks,
         lambda texts: embed_texts(texts, client=embedding_client, settings=resolved_settings,
@@ -130,6 +148,13 @@ def index_corpus(
         batch_size=resolved_settings.embedding_batch_size,
     )
     target_collection = collection or resolved_settings.qdrant_collection
+    if release_dir is not None:
+        path = publish_release(
+            Path(release_dir), corpus_sha256, documents, chunks, embeddings, rejected,
+            resolved_settings.model_copy(update={"qdrant_collection": target_collection}),
+            client=qdrant_client,
+        )
+        return IndexSummary(len(rows), len(chunks), tuple(rejected), path)
     ensure_collection(target_collection, client=qdrant_client, settings=resolved_settings)
     upsert_chunks(
         target_collection,

@@ -8,10 +8,12 @@ cited -- never a freshly re-retrieved passage.
 
 from __future__ import annotations
 
+import json
 import threading
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
-from clauseguard.rca.pipeline import RcaRunRecord
+from clauseguard.rca.pipeline import RcaCase, RcaRunRecord
 
 DEFAULT_RUNS_DIR = Path(__file__).resolve().parents[3] / "artifacts" / "rca_runs"
 
@@ -29,6 +31,18 @@ class RunStore:
             path = self.directory / f"{record.run_id}.json"
             path.write_text(record.model_dump_json(indent=2), encoding="utf-8")
         return record
+
+    def save_live_retrieval(self, run_id: str, case: RcaCase) -> None:
+        """Keep the manifest and snapshot available for replay after the request."""
+        directory = self.directory / "retrieval"
+        directory.mkdir(parents=True, exist_ok=True)
+        artifact = {
+            "manifest": case.manifest,
+            "snapshot": json.loads(case.snapshot_path.read_text(encoding="utf-8")),
+        }
+        with NamedTemporaryFile(mode="w", encoding="utf-8", dir=directory, delete=False) as stream:
+            json.dump(artifact, stream, indent=2)
+        Path(stream.name).replace(directory / f"{run_id}.json")
 
     def get(self, run_id: str) -> RcaRunRecord | None:
         with self._lock:

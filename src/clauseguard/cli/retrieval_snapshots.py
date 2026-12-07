@@ -8,6 +8,14 @@ from pathlib import Path
 
 def check_settings(manifest: dict, settings, top_k: int | None = None) -> None:
     """Live retrieval must use the frozen settings; a change needs a new manifest."""
+    if "retrieval" in manifest["search"]:
+        from clauseguard.api.search_service import SearchService
+
+        if ((top_k is not None and top_k != manifest["search"]["top_k"])
+                or SearchService(settings=settings).provenance(manifest["search"]["top_k"])
+                != manifest["search"]["retrieval"]):
+            raise ValueError("search settings differ from the frozen manifest")
+        return
     frozen = {"collection": manifest["index"]["collection"], "model": manifest["embeddings"]["model"],
               "dimensions": manifest["embeddings"]["dimensions"],
               "chunk_size_tokens": manifest["chunks"]["chunk_size_tokens"]}
@@ -43,6 +51,7 @@ def main(argv=None):
         command.add_argument("--run-dir", type=Path, required=True)
     replay_cmd.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
+    from clauseguard.api.search_service import SearchConfigurationError
     try:
         from clauseguard.config import get_settings
         from clauseguard.rca import retrieval
@@ -96,7 +105,7 @@ def main(argv=None):
                       "replay_seconds_total": sum(t["replay_seconds"] for t in timings),
                       "retrieval_status": {s: sum(p.retrieval_status == s for p in replayed)
                                            for s in ("completed", "not_run", "failed")}}
-    except (OSError, ValueError, KeyError) as exc:
+    except (OSError, ValueError, KeyError, SearchConfigurationError) as exc:
         print(f"retrieval {args.command} failed: {exc}", file=sys.stderr)
         return 1
     print(json.dumps(result, indent=2, sort_keys=True, allow_nan=False))

@@ -28,7 +28,7 @@ from clauseguard.api.schemas import (
     RcaRunResponse,
     RetrievalComparison,
 )
-from clauseguard.api.search_service import SearchService
+from clauseguard.api.search_service import SearchConfigurationError, SearchService
 from clauseguard.config import get_settings
 from clauseguard.rca.cases import (
     ScenarioNotFound,
@@ -40,7 +40,7 @@ from clauseguard.rca.cases import (
     replay_metadata,
 )
 from clauseguard.rca.pipeline import ExperimentConfig, GenerationSettings, RcaCase, RcaPipeline
-from clauseguard.rca.retrieval import load_snapshot, snapshot_case
+from clauseguard.rca.retrieval import load_snapshot, manifest_for_search, snapshot_case
 
 router = APIRouter(tags=["rca"])
 
@@ -59,16 +59,21 @@ def _validate_fixed_fields(body: RcaRunRequest, golden: dict, case: RcaCase) -> 
                                                      "retrieval=live needs mode=live_llm or live_slm")
 
 
-def _live_snapshot_path(case: RcaCase, tmp_dir: Path) -> tuple[Path, int]:
-    snapshot = snapshot_case(case.packet, case.manifest, SearchService(), case_id=case.case_id)
+def _live_case(case: RcaCase, tmp_dir: Path) -> tuple[RcaCase, int]:
+    service = SearchService()
+    try:
+        manifest = manifest_for_search(case.manifest, service)
+    except SearchConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    snapshot = snapshot_case(case.packet, manifest, service, case_id=case.case_id)
     path = tmp_dir / f"live-{snapshot.snapshot_id}.json"
     path.write_text(snapshot.model_dump_json(), encoding="utf-8")
-    return path, len(snapshot.passages)
+    return case.model_copy(update={"snapshot_path": path, "manifest": manifest}), len(snapshot.passages)
 
 
-def _retrieval_comparison(case: RcaCase, live_path: Path, live_count: int) -> RetrievalComparison:
+def _retrieval_comparison(case: RcaCase, live_case: RcaCase, live_count: int) -> RetrievalComparison:
     saved = load_snapshot(case.snapshot_path, case.manifest)
-    live = load_snapshot(live_path, case.manifest)
+    live = load_snapshot(live_case.snapshot_path, live_case.manifest)
     shared = {p.chunk_id for p in saved.passages} & {p.chunk_id for p in live.passages}
     return RetrievalComparison(live_passage_count=live_count, snapshot_passage_count=len(saved.passages),
                               shared_chunk_ids=len(shared))
@@ -133,12 +138,14 @@ def run_rca(
     tmp_ctx = tempfile.TemporaryDirectory()
     try:
         if body.retrieval == "live":
-            live_path, live_count = _live_snapshot_path(case, Path(tmp_ctx.name))
-            retrieval_comparison = _retrieval_comparison(case, live_path, live_count)
-            case = case.model_copy(update={"snapshot_path": live_path})
+            live_case, live_count = _live_case(case, Path(tmp_ctx.name))
+            retrieval_comparison = _retrieval_comparison(case, live_case, live_count)
+            case = live_case
 
         pipeline = RcaPipeline(generator=generator)
         record = pipeline.run_rca(case, config)
+        if body.retrieval == "live":
+            store.save_live_retrieval(record.run_id, case)
     finally:
         tmp_ctx.cleanup()
 

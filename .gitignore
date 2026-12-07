@@ -49,6 +49,7 @@ data/scenarios/*
 !data/scenarios/registry.json
 !data/scenarios/rca_001/
 !data/scenarios/rca_001/**
+data/retrieval/
 data/golden/golden_eval.jsonl
 data/golden/rca_drafts/
 scripts/rca_drafts/

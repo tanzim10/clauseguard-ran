@@ -228,6 +228,33 @@ The response contains a `results` list with passage text, relevance score, and t
 `spec_id`, `section`, `source_file`, and `chunk_id` provenance fields. A valid query with no
 matches returns `{"results":[]}`; blank or whitespace-only queries return `422`.
 
+### Hybrid specification search
+
+Hybrid search combines BM25 from SQLite FTS5 with dense search from Qdrant. Both indexes contain the same accepted chunks. The search service merges their rankings by chunk ID with reciprocal rank fusion.
+
+1. Set `NVIDIA_EMBEDDING_MODEL` to an active model that returns `EMBEDDING_DIMENSIONS` values.
+2. Build a matched release with Qdrant running and the NVIDIA embedding key configured.
+
+   ```bash
+   uv run python -m clauseguard.cli.index_corpus --release-dir data/retrieval/releases
+   ```
+
+   For Docker Compose, run the indexer inside the API container.
+
+   ```bash
+   docker compose run --rm api python -m clauseguard.cli.index_corpus --release-dir /app/data/retrieval/releases
+   ```
+
+3. Set `RETRIEVAL_RELEASE_MANIFEST` to the manifest path printed by the indexer. Use the path visible to the API process.
+4. Set `RETRIEVAL_MODE=hybrid` and restart the API. The MCP search tool uses the API mode.
+5. Set `RETRIEVAL_MODE=bm25` to search by terms without an embedding request. Use `dense` to run dense search on the same release.
+
+Use the same embedding model and dimensions for indexing and dense or hybrid search. The default mode is `dense`. To return to the original dense collection, select `dense`, clear `RETRIEVAL_RELEASE_MANIFEST`, and restart the API. To return to a previous matched release, restore its manifest path.
+
+Use `--retrieval-mode dense|bm25|hybrid` on either golden evaluation command. Use one release and the same split and depth for a comparison. Tune `RETRIEVAL_CANDIDATE_FLOOR` on the development split before the test run. The query command records abstention results as well as passage rankings.
+
+Live RCA saves its retrieval manifest and snapshot in `artifacts/rca_runs/retrieval/`. The file name uses the run ID.
+
 Ask a question grounded in the retrieved passages with `/query`:
 
 ```bash

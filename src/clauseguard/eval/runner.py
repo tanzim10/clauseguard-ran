@@ -424,6 +424,19 @@ def _execute(
 
     passages = sum(len(r.retrieval.passages) for r in records if r.retrieval)
     metrics = aggregate(outcomes, policy, answers_captured, retrieved_passages=passages)
+    search_times = sorted(
+        row.timings_ms["search"]
+        for row in records
+        if row.retrieval is not None and "search" in row.timings_ms
+    )
+    metrics["search_latency_ms"] = {
+        "p95": search_times[(95 * len(search_times) + 99) // 100 - 1] if search_times else None,
+        "sample_size": len(search_times),
+        "failures": sum(
+            row.status == "failed" and row.retrieval is None and "search" in row.timings_ms
+            for row in records
+        ),
+    }
     metrics["policy"] = policy.to_dict()
     directory.write_metrics(metrics)
 

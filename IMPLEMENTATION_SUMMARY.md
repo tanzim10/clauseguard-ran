@@ -2350,6 +2350,39 @@ In simple words: a provider MCP host can start `clauseguard-mcp`, discover `summ
 - Connector requires a reachable API (local, Docker, or gateway).
 - Task 5.3 Streamlit demo ([#82](https://github.com/tanzim10/clauseguard-ran/issues/82)) is the next build step.
 
+## Phase 5.3 — Engineer demo UI
+
+**Focus:** [#82](https://github.com/tanzim10/clauseguard-ran/issues/82) — Ask Copilot and Incident RCA over the packaged MCP tools.
+
+**Status:** UI complete — 2026-12-06. The formal full-demo run and report are still to do.
+
+### Delivered (in simple words)
+An engineer opens the demo, asks what changed, asks what could explain the incident, opens a
+cited specification passage, and searches the specifications. A **Tool activity** panel shows
+every call.
+
+### Technical implementation
+- `src/clauseguard/demo/app.py`: FastAPI host. It starts `clauseguard.mcp.server` over stdio for the app lifespan. It maps the ticket to a scenario and proxies citations, so credentials stay on the host.
+- `src/clauseguard/demo/static/`: `index.html`, `app.js`, `style.css`, `tailwind-config.js`, adapted from both mockups. All service data is rendered as text. A table shows KPI statistics because the service returns no timestamped samples.
+- The RCA result is kept in memory and reused by Incident RCA, so one RCA call serves both views.
+- `make demo`, README section, and `package-data` so the wheel includes the assets.
+- The header **Live / Replay** toggle sets the `mode` argument of the MCP `run_rca` tool (`replay` default, `live_llm`). The host allows 240 s per call. Run mode and model shown come from the response.
+- **Ask ClauseGuardRAN** runs all three tools for one question: `summarize_kpi_window`, `run_rca` and `search_o_ran_specs`. The answer card shows the cause, the observed readings, the claims with evidence IDs, the full text of each cited passage (loaded by run ID and evidence ID), and the related search passages. Earlier results are reused, so a second question makes no second RCA call in the same mode. **Search only** and the two quick buttons still run single tools.
+- Incident RCA uses a denser scale with columns that scroll on their own, so it fits one screen at 1440×900. It opens the first citation on entry.
+- Asset URLs carry a file-time version and the host sends `Cache-Control: no-cache`, so browsers never reuse a stale `app.js`.
+
+### Verification
+- `tests/test_demo_app.py` (fixtures, no live calls) and `tests/test_mcp_server.py`: 15 passed.
+- Browser run at 1440 px and 390 px: KPI, RCA, citation, return, and search error states work. Keyboard activation works for the main buttons. The RCA result was reused (2 calls).
+- Wheel build lists all demo assets. The connector process exits when the demo stops.
+- Live check through the UI (Live toggle, `live_llm`): complete in 48.9 s, Incident RCA opened with the live run.
+- API-model check: `POST /rca` with `mode=live_llm` returned `answered`, the same category as replay, 13 of 13 checks passed, citations S1, S3, S5, 97 s, 22,608 tokens.
+
+### Out of scope and follow-ups
+- `live_slm` (QLoRA) is not offered in the UI: no adapter or GPU is configured.
+- Search was not run against live Qdrant here (Qdrant was unreachable). The error state was checked instead.
+- Full demo run and results report. PR link to add when the PR opens.
+
 ## Adding a New Phase
 
 Append a focused phase using this structure:

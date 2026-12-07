@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ClauseGuardRAN — Ask Copilot</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script src="/static/tailwind-config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3L4 7.5V16.5L12 21L20 16.5V7.5Z' fill='%23121A33' stroke='%23E8735A' stroke-width='2'/%3E%3C/svg%3E">
+  <link href="/static/style.css" rel="stylesheet">
+</head>
+<body class="night-sky-canvas text-cream font-body antialiased selection:bg-coral/30 selection:text-cream">
+  <div class="min-h-screen w-full max-w-[1440px] mx-auto px-4 sm:px-gutter-xl py-gutter-lg flex flex-col justify-between gap-gutter-xl">
+    <div class="flex flex-col gap-gutter-lg">
+
+    <!-- TOP BAR -->
+    <header class="flex flex-wrap items-center justify-between gap-gutter-md py-gutter-xs">
+      <div class="flex items-center gap-3 shrink-0">
+        <div class="w-9 h-9 rounded-full bg-white/[0.08] border border-white/[0.16] flex items-center justify-center" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 3L4 7.5V16.5L12 21L20 16.5V7.5L12 3Z" stroke="#F4EEE3" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" stroke="#E8735A" stroke-width="1.75"/></svg>
+        </div>
+        <span class="font-headline text-title-lg text-cream tracking-tight">ClauseGuardRAN</span>
+      </div>
+
+      <nav aria-label="Primary workspace navigation" class="glass-card-subtle border border-white/[0.16] rounded-full px-2 py-1.5 flex items-center gap-1">
+        <button type="button" data-nav="ask" class="nav-pill inline-flex items-center gap-2 rounded-full px-4 py-1.5 font-label text-label-lg transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral">
+          <span class="nav-dot w-1.5 h-1.5 rounded-full bg-coral" aria-hidden="true"></span><span>Ask Copilot</span>
+        </button>
+        <button type="button" data-nav="incident" class="nav-pill inline-flex items-center gap-2 rounded-full px-4 py-1.5 font-label text-label-lg transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral">
+          <span class="nav-dot w-1.5 h-1.5 rounded-full bg-coral hidden" aria-hidden="true"></span><span>Incident RCA</span>
+        </button>
+      </nav>
+
+      <div class="flex items-center gap-3 shrink-0">
+        <div role="group" aria-label="Run mode" class="glass-card-subtle border border-white/[0.16] rounded-full p-1 flex items-center">
+          <button type="button" id="mode-live" title="Call the hosted model now (about 2 minutes)" class="rounded-full px-3.5 py-1 font-label text-label-lg text-mist hover:text-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral">Live</button>
+          <button type="button" id="mode-replay" title="Replay the saved reviewed output" class="rounded-full px-3.5 py-1 font-label text-label-lg text-mist hover:text-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral">Replay</button>
+        </div>
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-white/[0.08] border border-white/[0.16] text-cream px-3.5 py-1.5 font-label text-label-lg tabular-nums" title="Elapsed time of the last tool call">
+          <span class="material-symbols-outlined text-label-lg text-coral" aria-hidden="true">bolt</span>
+          <span id="latency-chip">—</span>
+        </span>
+      </div>
+    </header>
+
+    <!-- ASK COPILOT -->
+    <main id="view-ask" class="w-full max-w-3xl mx-auto flex flex-col gap-gutter-xl py-gutter-md">
+      <section class="flex flex-col gap-gutter-sm">
+        <span class="font-label text-label-md uppercase text-coral">CLAUSEGUARDRAN COPILOT</span>
+        <h1 id="ask-heading" tabindex="-1" class="font-display text-display-lg-mobile sm:text-display-lg text-cream text-balance focus:outline-none">Ask about a radio fault or standard clause.</h1>
+        <p class="font-body text-body-lg text-mist max-w-prose text-pretty">
+          Ask a question about the open ticket. ClauseGuardRAN summarizes the KPIs, runs the cited root-cause analysis, and searches the specifications, then shows the passages it cites.
+        </p>
+      </section>
+
+      <section aria-label="Copilot conversation" id="thread" aria-live="polite" class="flex flex-col gap-gutter-lg empty:hidden"></section>
+
+      <section aria-label="Ask a question" class="flex flex-col gap-gutter-md">
+        <form id="search-form" class="rounded-xl bg-paper text-navy-deep p-gutter-lg shadow-2xl border border-cream flex flex-col gap-gutter-md" novalidate>
+          <label for="spec-query" class="sr-only">Ask ClauseGuardRAN a question</label>
+          <textarea id="spec-query" rows="2" placeholder="Ask a question, for example: What points to interference at the uplink receiver?" class="w-full resize-none border-0 bg-transparent p-0 font-body text-body-lg text-navy-deep placeholder:text-navy/60 focus:ring-0 focus:outline-none"></textarea>
+          <p id="query-hint" role="alert" class="hidden font-label text-label-lg text-coral-ink"></p>
+          <div class="flex flex-wrap items-center justify-between gap-gutter-md pt-2 border-t border-navy/10">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+              <span class="inline-flex items-center gap-1.5 rounded-full bg-navy/10 text-navy-deep px-3 py-1 font-label text-label-md min-w-0 max-w-full">
+                <span class="material-symbols-outlined text-label-lg text-coral-ink" aria-hidden="true">confirmation_number</span>
+                <span id="ticket-chip" class="truncate normal-case">rca_001</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5 rounded-full bg-navy/10 text-navy-deep px-3 py-1 font-label text-label-md">
+                <span class="material-symbols-outlined text-label-lg text-coral-ink" aria-hidden="true">menu_book</span>3GPP + O-RAN
+              </span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="search-only" type="button" title="Run only the specification search" class="inline-flex items-center justify-center rounded-full bg-navy/10 border border-navy/20 text-navy-deep px-gutter-lg py-2.5 font-label text-label-lg hover:bg-navy/15 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral">Search only</button>
+              <button id="search-submit" type="submit" class="inline-flex items-center justify-center gap-2 rounded-full bg-primary text-on-primary px-gutter-lg py-2.5 font-label text-label-lg transition-opacity duration-state-change ease-state-change hover:opacity-90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral">
+                <span>Ask ClauseGuardRAN</span>
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_upward</span>
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Questions about the open ticket">
+          <button type="button" id="btn-kpi" class="prompt-chip rounded-full bg-white/[0.08] border border-white/[0.16] text-cream hover:bg-white/[0.14] disabled:opacity-50 px-3.5 py-1.5 font-label text-label-md transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral">What changed?</button>
+          <button type="button" id="btn-rca" class="prompt-chip rounded-full bg-white/[0.08] border border-white/[0.16] text-cream hover:bg-white/[0.14] disabled:opacity-50 px-3.5 py-1.5 font-label text-label-md transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral">What could explain this incident?</button>
+        </div>
+
+        <details id="activity" class="glass-card-subtle border border-white/[0.16] rounded-lg">
+          <summary class="flex items-center justify-between gap-2 px-gutter-md py-3 font-label text-label-lg text-cream rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral">
+            <span>Tool activity <span id="activity-count" class="text-mist tabular-nums">(0)</span></span>
+            <span class="material-symbols-outlined text-title-lg text-mist" aria-hidden="true">expand_more</span>
+          </summary>
+          <div id="activity-body" class="px-gutter-md pb-gutter-md overflow-x-auto"></div>
+        </details>
+      </section>
+    </main>
+
+    <!-- INCIDENT RCA -->
+    <div id="view-incident" hidden class="flex flex-col gap-gutter-md">
+      <section aria-label="Incident ticket summary" class="glass-card rounded-xl border border-white/[0.16] px-4 sm:px-gutter-lg py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-sm min-w-0">
+          <div class="flex items-center gap-3">
+            <span class="inline-flex items-center rounded-full bg-white/[0.10] border border-white/[0.16] text-cream px-3 py-1 font-label text-label-md uppercase">OPEN TICKET</span>
+            <span id="inc-ticket" class="font-label text-label-lg text-mist tabular-nums"></span>
+          </div>
+          <h1 id="incident-heading" tabindex="-1" class="font-headline text-headline-lg text-cream text-balance focus:outline-none"></h1>
+        </div>
+        <div class="flex flex-col items-start lg:items-end gap-1 max-w-xl">
+          <span class="font-label text-label-md uppercase text-mist">ENGINEER QUERY</span>
+          <p id="inc-query" class="font-display text-display-lg-mobile sm:text-headline-lg text-coral text-balance lg:text-right"></p>
+        </div>
+      </section>
+
+      <main class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-stretch">
+        <section aria-labelledby="h-readings" class="incident-col lg:col-span-4 glass-card rounded-xl border border-white/[0.16] p-4 flex flex-col gap-gutter-md min-w-0">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <h2 id="h-readings" class="font-label text-label-md uppercase text-coral">RADIO READINGS</h2>
+            <span id="readings-state" class="font-label text-label-sm text-mist"></span>
+          </header>
+          <div id="readings" class="flex flex-col gap-gutter-md min-w-0"></div>
+        </section>
+
+        <section aria-labelledby="h-cause" class="incident-col lg:col-span-4 glass-card rounded-xl border border-coral/65 p-4 flex flex-col gap-gutter-md min-w-0">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <h2 id="h-cause" class="font-label text-label-md uppercase text-coral">PROPOSED CAUSE</h2>
+            <span class="material-symbols-outlined text-title-lg text-coral" aria-hidden="true">cell_tower</span>
+          </header>
+          <div id="cause" class="flex flex-col gap-gutter-md"></div>
+        </section>
+
+        <section aria-labelledby="h-passage" class="incident-col lg:col-span-4 glass-card rounded-xl border border-white/[0.16] p-4 flex flex-col gap-gutter-md min-w-0">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <h2 id="h-passage" class="font-label text-label-md uppercase text-coral">CITED PASSAGE</h2>
+            <span class="material-symbols-outlined text-title-lg text-cream" aria-hidden="true">menu_book</span>
+          </header>
+          <div id="passage" class="flex flex-col gap-gutter-md"></div>
+        </section>
+      </main>
+
+      <section aria-label="Run checks" class="rounded-xl bg-paper text-navy-deep border-2 border-coral px-4 sm:px-gutter-lg py-3 shadow-2xl flex flex-wrap items-center justify-between gap-gutter-lg">
+        <div class="flex flex-col gap-1 max-w-2xl">
+          <span class="font-label text-label-md uppercase text-coral-ink">RUN CHECKS</span>
+          <p id="checks-text" class="font-body text-body-lg text-navy-deep text-pretty"></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-gutter-md sm:shrink-0">
+          <button id="btn-back" type="button" class="inline-flex items-center justify-center gap-gutter-sm rounded-full bg-primary text-on-primary px-gutter-lg py-3 font-label text-label-lg transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral">Back to Ask Copilot</button>
+          <button id="btn-search" type="button" class="inline-flex items-center justify-center gap-gutter-sm rounded-full bg-navy/10 border border-navy/20 text-navy-deep px-gutter-lg py-3 font-label text-label-lg transition-colors hover:bg-navy/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral">Search specifications</button>
+        </div>
+      </section>
+    </div>
+    </div>
+
+    <!-- FOOTER -->
+    <footer class="flex flex-col gap-3 pt-gutter-xs">
+      <div class="w-full h-1 bg-white/[0.14] rounded-full overflow-hidden" aria-hidden="true">
+        <div id="footer-progress" class="h-full bg-coral rounded-full transition-[width] duration-surface-enter" style="width:0%"></div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 text-mist font-label text-label-lg">
+        <span>ClauseGuardRAN · Telecom Fault Copilot</span>
+        <span id="footer-run" class="tabular-nums">Run: not started · 0 calls · 0 s</span>
+      </div>
+    </footer>
+  </div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

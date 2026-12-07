@@ -1,4 +1,4 @@
-.PHONY: up down logs parse index ingest-telecomts eval e2e mcp install test api
+.PHONY: up down logs parse index ingest-telecomts eval e2e mcp install test api demo
 
 TELECOMTS_REVISION ?= 1b3a88a440f4922edfcd1e230e42c003c0e13bdf
 
@@ -37,3 +37,7 @@ api:
 
 test:
 	uv run pytest tests/ -q
+
+# Task 5.3: engineer demo UI. Needs the API (`make api`) on CLAUSEGUARD_API_URL (default :8000).
+demo:
+	uv run --extra mcp uvicorn clauseguard.demo.app:app --port 8501

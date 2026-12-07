@@ -138,3 +138,17 @@ async def test_connector_runs_as_a_real_stdio_subprocess(live_api_server):
         assert names == ["summarize_kpi_window", "run_rca", "search_o_ran_specs"]
         result = await client.call_tool("run_rca", {"scenario_id": "rca_001"})
         assert result.structured_content["execution_status"] == "complete"
+
+
+@pytest.mark.asyncio
+async def test_run_rca_forwards_the_requested_mode_and_defaults_to_replay(monkeypatch):
+    seen = []
+
+    async def fake_call_api(method, path, **kwargs):
+        seen.append(kwargs["json"])
+        return {"run_id": "r", "mode": kwargs["json"]["mode"]}
+
+    monkeypatch.setattr(mcp_server, "call_api", fake_call_api)
+    await _call(mcp_server.mcp, "run_rca", {"scenario_id": "rca_001"})
+    await _call(mcp_server.mcp, "run_rca", {"scenario_id": "rca_001", "mode": "live_llm"})
+    assert seen == [{"scenario_id": "rca_001", "mode": "replay"}, {"scenario_id": "rca_001", "mode": "live_llm"}]

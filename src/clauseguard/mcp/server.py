@@ -17,7 +17,7 @@ import logging
 import os
 import sys
 import time
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 from mcp.server.mcpserver import MCPServer
@@ -97,13 +97,15 @@ async def summarize_kpi_window(scenario_id: str) -> dict[str, Any]:
 
 
 @mcp.tool()
-async def run_rca(scenario_id: str) -> dict[str, Any]:
+async def run_rca(scenario_id: str, mode: Literal["replay", "live_llm"] = "replay") -> dict[str, Any]:
     """A cited root-cause explanation for one reviewed incident.
 
-    Replays the saved, reviewed generator output for this incident's exact evidence (no API key or
-    GPU needed); the result names its run_id, its mode and the citations it used.
+    ``replay`` (default) replays the saved, reviewed generator output for this incident's exact
+    evidence (no API key or GPU needed). ``live_llm`` calls the hosted model now, over the same
+    saved evidence, and needs the API's model key; it can take about two minutes. The result names
+    its run_id, its mode and the citations it used.
     """
-    return await call_api("POST", "/rca", json={"scenario_id": scenario_id})
+    return await call_api("POST", "/rca", json={"scenario_id": scenario_id, "mode": mode})
 
 
 @mcp.tool()

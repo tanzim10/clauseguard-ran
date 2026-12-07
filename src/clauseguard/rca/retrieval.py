@@ -16,7 +16,11 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from clauseguard.api.search_service import SearchConfigurationError, SearchDependencyError
+from clauseguard.api.search_service import (
+    SearchConfigurationError,
+    SearchDependencyError,
+    SearchService,
+)
 from clauseguard.corpus.chunker import chunk_document
 from clauseguard.corpus.manifest import load_manifest
 from clauseguard.rca.contracts import EvidencePacket, SpecificationEvidence
@@ -26,6 +30,7 @@ QUERY_TEMPLATE_VERSION = "rca-query-v1"
 QUERY_VERSIONS = ("rca-query-v1", "rca-query-v2", "rca-query-v3")
 QUERY_V3_CHANGES = 6  # channels with the largest relative change against their baseline
 MANIFEST_VERSION = "rca-retrieval-manifest-v1"
+RELEASE_MANIFEST_VERSION = "rca-retrieval-manifest-v2"
 SNAPSHOT_VERSION = "rca-retrieval-snapshot-v1"
 CONFIGURATIONS = ("base_llm_full", "adapted_slm_full", "text_rag", "kpi_summary_rag")
 QUERY_RULES = {
@@ -198,15 +203,43 @@ def freeze_manifest(*, settings, manifest_path: Path, parsed_dir: Path, top_k: i
         "limits": ["a fresh approximate search can rank differently; the snapshot preserves what was supplied",
                    SHARED_RETRIEVAL_NOTE],
     }, "manifest_sha256")
+    manifest = manifest_for_search(manifest, SearchService(settings=settings))
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(manifest, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
+    with output.open("x", encoding="utf-8") as stream:
+        stream.write(json.dumps(manifest, indent=2, sort_keys=True, allow_nan=False) + "\n")
     return manifest
+
+
+def manifest_for_search(manifest: Mapping, service: SearchService) -> dict:
+    """Seal the settings and source inventory for the selected release."""
+    release = service.release
+    if release is None:
+        if manifest["version"] == RELEASE_MANIFEST_VERSION:
+            raise SearchConfigurationError("the saved manifest requires an index release")
+        return dict(manifest)
+    provenance = service.provenance(manifest["search"]["top_k"])
+    return _seal(dict(manifest) | {
+        "version": RELEASE_MANIFEST_VERSION,
+        "corpus": {"release_corpus_sha256": release.corpus_sha256, "documents": release.documents},
+        "chunks": {
+            "count": len(release.chunk_sha256),
+            "inventory_sha256": _digest(release.chunk_sha256),
+            "chunk_sha256": release.chunk_sha256,
+        },
+        "index": {"collection": release.collection, "distance": release.distance, "status": {"checked": True}},
+        "embeddings": manifest["embeddings"] | {
+            "model": release.embedding_model, "dimensions": release.embedding_dimensions,
+        },
+        "search": {"top_k": manifest["search"]["top_k"], "retrieval": provenance},
+        "processing": PROCESSING | {"ordering": "retrieval rank order; ranks start at 1"},
+    }, "manifest_sha256")
 
 
 def load_manifest_record(path: Path) -> dict:
     manifest = json.loads(Path(path).read_text(encoding="utf-8"))
-    if manifest.get("version") != MANIFEST_VERSION or _seal(manifest, "manifest_sha256") != manifest:
-        raise SnapshotError("retrieval manifest is not a sealed rca-retrieval-manifest-v1 record")
+    if (manifest.get("version") not in {MANIFEST_VERSION, RELEASE_MANIFEST_VERSION}
+            or _seal(manifest, "manifest_sha256") != manifest):
+        raise SnapshotError("retrieval manifest is not a supported sealed record")
     return manifest
 
 
@@ -280,6 +313,11 @@ def snapshot_case(packet: EvidencePacket, manifest: Mapping, search_service, *, 
                                          timing={"mode": "live", "retrieval_seconds": None}, **common))
     started = time.perf_counter()
     try:
+        if isinstance(search_service, SearchService):
+            provenance = search_service.provenance(manifest["search"]["top_k"])
+            frozen = manifest["search"].get("retrieval")
+            if frozen != (provenance if provenance["release_id"] is not None else None):
+                raise SearchConfigurationError("search settings differ from the frozen manifest")
         hits = search_service.search(query, manifest["search"]["top_k"])
         elapsed = time.perf_counter() - started
         passages, filtered = _resolve(hits, manifest)

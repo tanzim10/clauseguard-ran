@@ -5,8 +5,8 @@
     python -m clauseguard.cli.run_eval replay --from artifacts/eval/<run_id>
     python -m clauseguard.cli.run_eval compare artifacts/eval/<new> artifacts/eval/<old>
 
-`retrieval` and `query` call the embedding service and Qdrant (and the generation models for
-`query`); `replay` and `compare` make no network calls. The three run commands write a new
+Dense and hybrid search call the embedding service and Qdrant. The query command also calls a
+generation model. Replay and compare use local files. The three run commands write a new
 directory under `artifacts/eval/`; `--compare-to <run>` also writes `comparison.json` into it.
 `compare` prints a comparison of two existing runs without modifying either.
 
@@ -25,8 +25,8 @@ from pathlib import Path
 from typing import Any
 
 from clauseguard.api.query_service import QueryService, _grounded_prompt
-from clauseguard.api.search_service import SearchService
-from clauseguard.config import Settings
+from clauseguard.api.search_service import SearchConfigurationError, SearchService
+from clauseguard.config import Settings, nvidia_api_keys
 from clauseguard.eval.artifacts import COMPARISON_FILE, ArtifactError
 from clauseguard.eval.compare import compare_runs
 from clauseguard.eval.metrics import DEFAULT_KS, MetricPolicy
@@ -64,7 +64,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         else:
             result = _run_live(args, paths, policy)
-    except (EvalConfigError, ValueError) as exc:
+    except (EvalConfigError, SearchConfigurationError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     _report(result)
@@ -73,12 +73,21 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 def _run_live(args: argparse.Namespace, paths: ReleasePaths, policy: MetricPolicy) -> RunResult:
     settings = Settings()
-    if not settings.nvidia_api_key.strip():
+    if args.retrieval_mode:
+        settings = settings.model_copy(update={"retrieval_mode": args.retrieval_mode})
+    if settings.retrieval_mode != "bm25" and not settings.nvidia_api_key.strip():
         raise EvalConfigError("NVIDIA_API_KEY is not set; it is needed for query embeddings")
     search_service = SearchService(settings=settings)
     query_service = None
     if args.command == "query":
+        if not nvidia_api_keys(settings):
+            raise EvalConfigError("query evaluation requires NVIDIA generation credentials")
         query_service = QueryService(search_service, LLMRouter(settings=settings))
+    record = settings_record(settings, args.command)
+    provenance = search_service.provenance(policy.max_k if args.top_k is None else args.top_k)
+    record["retrieval"].update(provenance)
+    if provenance["release_id"]:
+        record["retrieval"]["index_snapshot"] = provenance["release_id"]
     return run_live(
         args.command,
         search_service=search_service,
@@ -88,7 +97,7 @@ def _run_live(args: argparse.Namespace, paths: ReleasePaths, policy: MetricPolic
         policy=policy,
         split=args.split,
         top_k=args.top_k,
-        settings=settings_record(settings, args.command),
+        settings=record,
         compare_to=args.compare_to,
     )
 
@@ -109,6 +118,7 @@ def settings_record(settings: Settings, mode: str) -> dict[str, Any]:
         prompt = _grounded_prompt("<question>", {})
         record["generation"] = {
             "configured_models": list(GROUNDED_QUERY_MODELS),
+            "timeout_seconds": settings.nvidia_timeout_seconds,
             "actual_model": "unknown: the router does not report which model answered",
             "fallback": "unknown per row: the router fails over on transient errors",
             "prompt_sha256": hashlib.sha256(prompt.encode("utf-8")).hexdigest(),
@@ -128,6 +138,7 @@ def _parser() -> argparse.ArgumentParser:
         sub = commands.add_parser(name, help=text)
         sub.add_argument("--split", choices=("dev", "test"))
         sub.add_argument("--top-k", type=int, help="retrieval depth (default: the largest k)")
+        sub.add_argument("--retrieval-mode", choices=("dense", "bm25", "hybrid"))
         live.append(sub)
 
     replay_parser = commands.add_parser("replay", help="re-score a saved run without network calls")

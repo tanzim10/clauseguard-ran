@@ -36,7 +36,37 @@ remains outside its scope.
 - [Task 4.11 — Final RCA comparison and error analysis](#task-411--final-rca-comparison-and-error-analysis--2026-11-30)
 - [Task 5.1 — Serve a reviewed incident through FastAPI](#task-51--serve-a-reviewed-incident-through-fastapi--2026-11-30)
 - [Task 5.2 — Package the three MCP tools](#task-52--package-the-three-mcp-tools--2026-12-01)
+- [Hybrid specification retrieval](#hybrid-specification-retrieval--2026-12-07)
 - [Adding a New Phase](#adding-a-new-phase)
+
+## Hybrid specification retrieval — 2026-12-07
+
+**PR:** https://github.com/tanzim10/clauseguard-ran/pull/89
+
+### Delivered
+
+The search service can retrieve specification passages with dense search, BM25, or both.
+Hybrid search combines the two rankings and preserves the citation fields.
+Dense search stays the default. FastAPI and MCP use the shared search service.
+
+### Technical implementation
+
+- Build a SQLite FTS5 index and a Qdrant collection from the same accepted chunks.
+- Verify the chunk inventories before publishing a release manifest.
+- Combine rankings by chunk ID with reciprocal rank fusion and record the search settings.
+- Save RCA retrieval manifests and snapshots for replay.
+- Record retrieval mode and search latency in evaluation runs.
+
+### Verification
+
+- The full suite passed with 870 tests and 14 skipped tests.
+- A local release indexed 6,892 chunks. The embedding provider screened out one chunk.
+- The development set contained 22 answerable rows. Hybrid recall@5 was 0.729, precision@5 was 0.712, and MRR was 0.702.
+- The held-out set contained 10 answerable rows. Hybrid recall@5 was 0.750, precision@5 was 0.732, and MRR was 0.675.
+- The precision scores count matches to reviewed reference clauses. They include duplicate clause matches.
+- The answer comparison used five specification questions. Hybrid correctly abstained on both no-answer rows and had no false abstentions.
+- The first answer runs had provider failures. All three retries completed with a 120-second timeout.
+- The answer comparison is saved under `artifacts/eval/hybrid-rag-release-v1fopw0h/`.
 
 ## Phase 1 — Corpus Manifest Validation
 

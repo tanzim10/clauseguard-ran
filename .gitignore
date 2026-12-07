@@ -90,3 +90,7 @@ logs/
 src/ui/node_modules/
 src/ui/dist/
 artifacts/rca_eval/*/
+
+# local progress figures
+artifacts/progress-figures/
+scripts/generate_progress_figures.py

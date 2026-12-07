@@ -304,6 +304,28 @@ Exactly three tools, same pipeline as FastAPI:
 
 ---
 
+## Demo UI (Task 5.3)
+
+The demo opens on **Ask Copilot** for the reviewed incident `rca_001`. It calls the three packaged
+MCP tools and opens the same RCA result in **Incident RCA**.
+
+1. Install: `uv sync --extra dev --extra mcp`.
+2. Start the API: `make api` (port 8000). Replay needs no model API key.
+3. Start the demo: `make demo` (port 8501). Open http://localhost:8501.
+
+| Engineer action | Tool |
+|---|---|
+| **What changed?** | `summarize_kpi_window` |
+| **What could explain this incident?** | `run_rca` (**Replay**: saved model output. **Live**: hosted model now, needs `NVIDIA_API_KEY` on the API, about 1–2 minutes) |
+| **Ask ClauseGuardRAN** (free text) | all three tools, then the cited passage text |
+| **Search only** | `search_o_ran_specs` |
+
+Set `CLAUSEGUARD_API_URL` (default `http://localhost:8000`), `CLAUSEGUARD_TIMEOUT` and optional
+`CLAUSEGUARD_API_TOKEN` before `make demo`. The token stays on the demo host. Specification search
+needs a reachable Qdrant with the indexed corpus and the retrieval settings in `.env.example`.
+Without them, the search card shows the service error and a **Retry** button.
+The page loads Tailwind and fonts from public CDNs, so it needs internet access.
+
 ## Data and provenance
 
 | Role | Source |
